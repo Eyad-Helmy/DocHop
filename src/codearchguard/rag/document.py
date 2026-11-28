@@ -11,6 +11,7 @@ class Document:
     start_line: int
     end_line: int
     text: str
+    lines_aligned: bool = True
 
 
 

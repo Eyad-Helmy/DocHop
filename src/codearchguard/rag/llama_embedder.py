@@ -7,6 +7,7 @@ class LlamaBGEEmbedder:
         self,
         model_name: str = "BAAI/bge-small-en-v1.5"
     ):
+        self.model_name = model_name
         self.model = HuggingFaceEmbedding(
             model_name=model_name
         )

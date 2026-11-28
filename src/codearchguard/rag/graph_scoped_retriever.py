@@ -161,15 +161,68 @@ def _hydrate_embeddings_from_index(
             chunk.embedding = embedding_map[chunk.id]
 
 
+DEFAULT_TOP_K = 5
+
+
+def _dense_retriever(chunks, embedder, top_k, cache_embeddings):
+    nodes = [
+        TextNode(
+            id_=chunk.id,
+            text=chunk.text,
+            embedding=chunk.embedding,
+            metadata={
+                "owner_symbol_id": chunk.owner_symbol_id,
+                "source_type": chunk.source_type,
+                "source_file": chunk.source_file,
+                "start_line": chunk.start_line,
+                "end_line": chunk.end_line,
+                "parent_document_id": chunk.parent_document_id,
+            },
+        )
+        for chunk in chunks
+    ]
+
+    if cache_embeddings:
+        from codearchguard.rag.prepared import hydrate_scope_embeddings
+
+        hydrate_scope_embeddings(nodes, embedder)
+
+    index = VectorStoreIndex(
+        nodes=nodes,
+        embed_model=embedder.model,
+        show_progress=False,
+    )
+    return index.as_retriever(
+        similarity_top_k=top_k
+    )
+
+
+@dataclass
+class GlobalRetrievalResult:
+    query: str
+    results: list[NodeWithScore]
+    target_symbol: None = None
+
+
+def retrieve_global(query: str, chunks: list[Chunk], embedder: LlamaBGEEmbedder,
+                    similarity_top_k: int = DEFAULT_TOP_K) -> GlobalRetrievalResult:
+    if not chunks:
+        return GlobalRetrievalResult(query, [])
+    retriever = _dense_retriever(chunks, embedder, min(similarity_top_k, len(chunks)), True)
+    return GlobalRetrievalResult(query, retriever.retrieve(query))
+
+
 def retrieve_graph_scoped(
     query: str,
     start_symbol: str,
     graph: CodeGraph,
     chunks: list[Chunk],
     embedder: LlamaBGEEmbedder,
-    similarity_top_k: int = 5,
+    similarity_top_k: int = DEFAULT_TOP_K,
     max_hops: int | None = None,
     base_vector_index: VectorStoreIndex | None = None,
+    *,
+    cache_embeddings: bool = False,
 ) -> GraphScopedRetrievalResult:
     """
     Run Hybrid (BGE Vector + BM25 Reciprocal Rank Fusion) retrieval restricted
@@ -199,31 +252,7 @@ def retrieve_graph_scoped(
 
     effective_top_k = min(similarity_top_k, len(scoped_chunks))
 
-    nodes = [
-        TextNode(
-            id_=chunk.id,
-            text=chunk.text,
-            embedding=chunk.embedding,
-            metadata={
-                "owner_symbol_id": chunk.owner_symbol_id,
-                "source_type": chunk.source_type,
-                "source_file": chunk.source_file,
-                "start_line": chunk.start_line,
-                "end_line": chunk.end_line,
-                "parent_document_id": chunk.parent_document_id,
-            },
-        )
-        for chunk in scoped_chunks
-    ]
-
-    scoped_vector_index = VectorStoreIndex(
-        nodes=nodes,
-        embed_model=embedder.model,
-        show_progress=False,
-    )
-    scoped_vector_retriever = scoped_vector_index.as_retriever(
-        similarity_top_k=effective_top_k
-    )
+    scoped_vector_retriever = _dense_retriever(scoped_chunks, embedder, effective_top_k, cache_embeddings)
     scoped_bm25_retriever = build_bm25_retriever(
         chunks=scoped_chunks,
         similarity_top_k=effective_top_k,

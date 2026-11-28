@@ -86,9 +86,9 @@ def chunk_document(
     if max_chars <= 0:
         raise ValueError("max_chars must be greater than zero")
 
-    text = document.text.strip()
+    text = document.text
 
-    if not text:
+    if not text.strip():
         return []
 
     pieces = _split_into_pieces(text, max_chars)
@@ -96,8 +96,13 @@ def chunk_document(
     chunks = []
 
     for index, (piece, start, end) in enumerate(pieces):
-        chunk_start_line = document.start_line + text[:start].count("\n")
-        chunk_end_line = document.start_line + text[:end].count("\n")
+        start += len(piece) - len(piece.lstrip())
+        end -= len(piece) - len(piece.rstrip())
+        if document.lines_aligned:
+            chunk_start_line = document.start_line + text.count("\n", 0, start)
+            chunk_end_line = document.start_line + text.count("\n", 0, end)
+        else:
+            chunk_start_line, chunk_end_line = document.start_line, document.end_line
 
         chunks.append(
             Chunk(

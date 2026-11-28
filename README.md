@@ -1,18 +1,26 @@
 # CodeArchGuard (DocHop)
 
-### Ask Gemini about a symbol
+### Ask a repository question
 
-Install the optional generation dependency with `pip install -e ".[llm]"`.
-Set `GEMINI_API_KEY` in your shell, then run:
+`cag ask REPO [SYMBOL] "QUESTION"` accepts a fully qualified symbol or a unique short name.
+Use `--show-route` to print the chosen retrieval method and reason before execution.
 
 ```powershell
-cag ask tests/fixtures/sample_repo shop.models.DiscountedItem.total "How is the discount calculated?"
+cag ask tests/fixtures/sample_repo "Who calls make_item?" --show-route
+cag ask tests/fixtures/sample_repo "How does this repository calculate discounts?"
+cag ask tests/fixtures/sample_repo shop.models.DiscountedItem.total "How is the discount calculated?" --top-k 8
 ```
 
-This sends the question, target symbol and up to five retrieved excerpts to the configured provider.
-The default LiteLLM model is `gemini/gemini-flash-latest`. To switch to OpenRouter,
-set `CAG_LLM_MODEL=openrouter/<provider>/<model>` and supply `OPENROUTER_API_KEY`.
-The printed file locations identify the retrieved excerpts. Model-generated citations are unverified.
+A direct-caller query reads the local graph and prints call-site locations. A general question
+without a symbol searches all repository chunks by vector similarity. A question about a
+selected symbol uses graph-scoped vector and BM25 retrieval. Both ranked routes default to
+five excerpts and accept a positive `--top-k`.
+
+Install the project dependencies with `pip install -r requirements.txt`. For generated answers,
+set `GEMINI_API_KEY` in the environment or the working directory's `.env`. The default is
+`gemini/gemini-flash-latest`. To switch providers, set `CAG_LLM_MODEL=openrouter/<provider>/<model>`
+and supply `OPENROUTER_API_KEY`. Each generated claim must cite a supplied excerpt ID.
+The printed source locations let you check whether the excerpt supports the claim.
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![Architecture](https://img.shields.io/badge/architecture-GraphRAG-success.svg)](#architecture)

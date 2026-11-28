@@ -40,6 +40,9 @@ class Node:
     content: str = ""         # populated only for DocChunk nodes
     owner_symbol_id: str = ""
     source_type: str = ""
+    docstring_first_line: int = 0
+    docstring_last_line: int = 0
+    docstring_lines_aligned: bool = False
 
 
 @dataclass(frozen=True)

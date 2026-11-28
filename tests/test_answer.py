@@ -6,7 +6,7 @@ from unittest.mock import Mock
 import pytest
 
 from codearchguard.cli import main
-from codearchguard.rag.answer import ABSTENTION, _check_evidence_ids, generate_answer
+from codearchguard.rag.answer import ABSTENTION, _render_claims, generate_answer
 
 
 def test_ask_reports_missing_key_before_ingestion(monkeypatch, tmp_path, capsys):
@@ -25,7 +25,7 @@ def test_no_evidence_skips_generation():
 
 @pytest.mark.parametrize("model", ["gemini/gemini-flash-latest", "openrouter/google/example"])
 def test_generation_sends_bounded_evidence_and_prints_source(monkeypatch, model):
-    message = SimpleNamespace(content="It applies the discount [E1].")
+    message = SimpleNamespace(content=json.dumps({"claims": [{"text": "It reads items[0].", "evidence_ids": ["E6"]}]}))
     completion = Mock(return_value=SimpleNamespace(choices=[SimpleNamespace(message=message)]))
     monkeypatch.setitem(sys.modules, "litellm", SimpleNamespace(completion=completion))
     monkeypatch.setitem(sys.modules, "openai", SimpleNamespace(APIError=RuntimeError))
@@ -36,17 +36,70 @@ def test_generation_sends_bounded_evidence_and_prints_source(monkeypatch, model)
     call = completion.call_args.kwargs
     assert call["model"] == model
     excerpts = json.loads(call["messages"][1]["content"])["excerpts"]
-    assert len(excerpts) == 5
+    assert len(excerpts) == 6
     assert len(excerpts[0]["text"]) == 2500
-    assert "[E1] shop.py:4-7" in answer
+    assert "It reads items[0]. [E6]" in answer
+    assert "[E6] shop.py:4-7" in answer
 
 
-@pytest.mark.parametrize("answer", ["An unsupported claim.", "Discount [E1] and tax [E9].", "Discount [E0]."])
-def test_invalid_evidence_ids_withhold_answer(answer):
-    with pytest.raises(ValueError, match="Answer withheld"):
-        _check_evidence_ids(answer, {"E1"})
+@pytest.mark.parametrize("ids", [[], ["E1", "E9"], None, "E1", [{}]])
+def test_invalid_claim_withholds_whole_answer(ids):
+    claims = [{"text": "Valid.", "evidence_ids": ["E1"]}, {"text": "Invalid.", "evidence_ids": ids}]
+    with pytest.raises(ValueError):
+        _render_claims(json.dumps({"claims": claims}), {"E1"})
 
 
-@pytest.mark.parametrize("answer", [ABSTENTION, "The code applies a multiplier [E1] [E2]."])
-def test_accepts_abstention_or_supplied_evidence(answer):
-    _check_evidence_ids(answer, {"E1", "E2"})
+def test_abstention():
+    assert _render_claims('{"claims":[]}', {"E1"}) == ABSTENTION
+
+
+def test_caller_route_reuses_snapshot_and_detects_edit(tmp_path, monkeypatch, capsys):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "cache"))
+    source = repo / "shop.py"
+    source.write_text("def price(): return 1\ndef bill(): return price()\n")
+    command = ["ask", str(repo), "shop.price", "Who calls this?"]
+    main(command)
+    assert "shop.bill (shop.py:2)" in capsys.readouterr().out
+    from codearchguard.rag import pipeline
+    ingestion = Mock(wraps=pipeline.run_ingestion)
+    monkeypatch.setattr(pipeline, "run_ingestion", ingestion)
+    main(command)
+    assert "shop.bill" in capsys.readouterr().out
+    ingestion.assert_not_called()
+    source.write_text("def price(): return 1\ndef cart(): return price()\n")
+    main(command)
+    assert "shop.cart" in capsys.readouterr().out
+    ingestion.assert_called_once()
+
+def test_overlapping_scopes_reuse_only_matching_embedding_inputs(tmp_path, monkeypatch):
+    from llama_index.core.schema import TextNode
+    from codearchguard.rag.prepared import hydrate_scope_embeddings
+
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    embedder = SimpleNamespace(model_name="test", embed_documents=Mock(side_effect=lambda texts: [[0.5] for _ in texts]))
+    hydrate_scope_embeddings([TextNode(text="first")], embedder)
+    nodes = [TextNode(text="first"), TextNode(text="second")]
+    hydrate_scope_embeddings(nodes, embedder)
+    assert embedder.embed_documents.call_count == 2
+    assert embedder.embed_documents.call_args.args == (["second"],)
+    assert all(node.embedding == [0.5] for node in nodes)
+
+@pytest.mark.parametrize("flags, expected", [([], {}), (["--top-k", "8"], {"similarity_top_k": 8})])
+def test_cli_passes_limit_to_retriever_only_when_given(tmp_path, monkeypatch, flags, expected):
+    from codearchguard.rag import answer, prepared
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setenv("CAG_LLM_MODEL", "gemini/test")
+    monkeypatch.setattr(answer, "find_spec", lambda name: True)
+    graph = SimpleNamespace(nodes={"shop.price": None})
+    monkeypatch.setattr(prepared, "prepare_repository", lambda root: (graph, []))
+    retrieve = Mock(return_value=SimpleNamespace(results=[]))
+    monkeypatch.setitem(sys.modules, "codearchguard.rag.graph_scoped_retriever",
+                        SimpleNamespace(retrieve_graph_scoped=retrieve))
+    monkeypatch.setitem(sys.modules, "codearchguard.rag.llama_embedder",
+                        SimpleNamespace(LlamaBGEEmbedder=Mock()))
+    main(["ask", str(tmp_path), "shop.price", "How is price calculated?", *flags])
+    assert retrieve.call_args.kwargs == {"cache_embeddings": True, **expected}

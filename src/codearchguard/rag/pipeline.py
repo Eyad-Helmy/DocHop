@@ -1,6 +1,8 @@
+from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from codearchguard.analysis.extractor import extract_graph
 from codearchguard.models import CodeGraph
@@ -10,7 +12,8 @@ from codearchguard.rag.doc_graph import attach_doc_chunks
 from codearchguard.rag.ingestion import extract_documents
 from codearchguard.rag.code_ingestion import extract_code_documents
 from codearchguard.rag.chunking import chunk_documents
-from codearchguard.rag.llama_embedder import LlamaBGEEmbedder
+if TYPE_CHECKING:
+    from codearchguard.rag.llama_embedder import LlamaBGEEmbedder
 
 
 @dataclass

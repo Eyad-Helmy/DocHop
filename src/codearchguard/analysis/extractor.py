@@ -251,6 +251,27 @@ def _is_test_file(rel: str) -> bool:
     return name.startswith("test_") or name.endswith("_test.py")
 
 
+def _docstring_location(owner, source_lines):
+    raw = ast.get_docstring(owner, clean=False)
+    if not raw or not raw.strip():
+        return {}
+    literal = owner.body[0].value
+    first, last = literal.lineno, literal.end_lineno
+    # AST columns count UTF-8 bytes. Compare the exact literal body before
+    # mapping decoded text lines to physical lines (escapes can change counts).
+    lines = source_lines[first - 1:last]
+    encoded = [line.encode("utf-8") for line in lines]
+    encoded[-1] = encoded[-1][:literal.end_col_offset]
+    encoded[0] = encoded[0][literal.col_offset:]
+    token = b"\n".join(encoded).decode("utf-8")
+    body = token.lstrip("rRuU")
+    aligned = any(body == quote + raw + quote for quote in ('"""', "'" * 3, '"', "'"))
+    if aligned:
+        first += raw[:len(raw) - len(raw.lstrip())].count("\n")
+    return dict(docstring_first_line=first, docstring_last_line=last,
+                docstring_lines_aligned=aligned)
+
+
 def extract_graph(root: str | Path, source_roots: Iterable[str | Path] | None = None) -> CodeGraph:
     root = Path(root).resolve()
     # Decide import roots once, then reuse them for every scanned file.
@@ -272,14 +293,15 @@ def extract_graph(root: str | Path, source_roots: Iterable[str | Path] | None = 
             continue
         mod, rel = module_name(root, path, resolved_source_roots), str(path.relative_to(root))
         info = _FileInfo(mod, rel, path, source, tree)
+        source_lines = source.split("\n")
         dynamic_aliases = _import_aliases(tree)
         files.append(info)
         graph.add_node(Node(mod, NodeKind.MODULE, mod.split(".")[-1] or mod, rel,
                             1, len(source.splitlines()), ast.get_docstring(tree) or "",
-                            _has_dynamic_construct(tree.body, dynamic_aliases)))
+                            _has_dynamic_construct(tree.body, dynamic_aliases), **_docstring_location(tree, source_lines)))
         if _is_test_file(rel):
             graph.add_role(mod, NodeRole.TEST)
-        _collect_defs(graph, tree.body, mod, mod, rel, dynamic_aliases)
+        _collect_defs(graph, tree.body, mod, mod, rel, dynamic_aliases, source_lines)
 
     modules = {f.mod for f in files}
 
@@ -297,22 +319,22 @@ def extract_graph(root: str | Path, source_roots: Iterable[str | Path] | None = 
     return graph
 
 
-def _collect_defs(graph, body, parent_id, qual_prefix, rel, dynamic_aliases):
+def _collect_defs(graph, body, parent_id, qual_prefix, rel, dynamic_aliases, source_lines):
     for stmt in body:
         if isinstance(stmt, ast.ClassDef):
             cid = f"{qual_prefix}.{stmt.name}"
             graph.add_node(Node(cid, NodeKind.CLASS, stmt.name, rel, stmt.lineno,
                                 stmt.end_lineno or stmt.lineno, ast.get_docstring(stmt) or "",
-                                _has_dynamic_construct(stmt.body, dynamic_aliases)))
+                                _has_dynamic_construct(stmt.body, dynamic_aliases), **_docstring_location(stmt, source_lines)))
             graph.add_edge(Edge(parent_id, cid, EdgeKind.DEFINES, stmt.lineno))
             if stmt.name.startswith("Test"):
                 graph.add_role(cid, NodeRole.TEST)
-            _collect_defs(graph, stmt.body, cid, cid, rel, dynamic_aliases)
+            _collect_defs(graph, stmt.body, cid, cid, rel, dynamic_aliases, source_lines)
         elif isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
             fid = f"{qual_prefix}.{stmt.name}"
             graph.add_node(Node(fid, NodeKind.FUNCTION, stmt.name, rel, stmt.lineno,
                                 stmt.end_lineno or stmt.lineno, ast.get_docstring(stmt) or "",
-                                _has_dynamic_construct(stmt.body, dynamic_aliases)))
+                                _has_dynamic_construct(stmt.body, dynamic_aliases), **_docstring_location(stmt, source_lines)))
             graph.add_edge(Edge(parent_id, fid, EdgeKind.DEFINES, stmt.lineno))
             if stmt.name.startswith("test_"):
                 graph.add_role(fid, NodeRole.TEST)

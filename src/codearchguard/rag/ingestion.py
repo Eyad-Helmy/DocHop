@@ -59,11 +59,11 @@ def extract_markdown_documents(
             continue
 
         try:
-            text = md_path.read_text(encoding="utf-8").strip()
+            text = md_path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
 
-        if not text:
+        if not text.strip():
             continue
 
         rel_str = str(rel_path).replace("\\", "/")
@@ -99,8 +99,9 @@ def extract_documents(
                 owner_symbol_id=node.id,
                 source_type="docstring",
                 source_file=node.file,
-                start_line=node.start_line,
-                end_line=node.end_line,
+                start_line=node.docstring_first_line or node.start_line,
+                end_line=node.docstring_last_line or node.end_line,
+                lines_aligned=node.docstring_lines_aligned,
                 text=node.docstring.strip(),
             )
         )

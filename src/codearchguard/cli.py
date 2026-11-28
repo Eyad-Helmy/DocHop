@@ -156,10 +156,13 @@ def main(argv=None):
     impact_parser.add_argument("--max-nodes", type=int, default=None, help="Optional Neo4j node safety limit")
     impact_parser.add_argument("--no-containers", action="store_true", help="Exclude enclosing classes/modules")
 
-    ask_parser = sub.add_parser("ask", help="Ask an LLM about graph-scoped repository excerpts")
+    ask_parser = sub.add_parser("ask", help="Ask about a symbol or search the whole repository")
     ask_parser.add_argument("repo", type=Path)
-    ask_parser.add_argument("symbol", help="Fully qualified symbol ID")
+    ask_parser.add_argument("symbol", nargs="?", help="Optional symbol ID or unique short name")
     ask_parser.add_argument("question")
+    ask_parser.add_argument("--top-k", type=int, help="Number of ranked excerpts for LLM answers")
+
+    ask_parser.add_argument("--show-route", action="store_true", help="Print the route and reason before execution")
 
     args = parser.parse_args(argv)
     if args.cmd == "analyze":
@@ -170,7 +173,11 @@ def main(argv=None):
         from codearchguard.rag.answer import ask_repository
 
         try:
-            print(ask_repository(args.repo, args.symbol, args.question))
+            def show_route(route):
+                print(f"Route: {route.name}. {route.reason}", flush=True)
+
+            print(ask_repository(args.repo, args.symbol, args.question, top_k=args.top_k,
+                                 on_route=show_route if args.show_route else None))
         except (ValueError, RuntimeError) as error:
             ask_parser.exit(1, f"cag ask: {error}\n")
 
