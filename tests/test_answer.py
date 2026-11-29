@@ -25,7 +25,7 @@ def test_no_evidence_skips_generation():
 
 @pytest.mark.parametrize("model", ["gemini/gemini-flash-latest", "openrouter/google/example"])
 def test_generation_sends_bounded_evidence_and_prints_source(monkeypatch, model):
-    message = SimpleNamespace(content=json.dumps({"claims": [{"text": "It reads items[0].", "evidence_ids": ["E6"]}]}))
+    message = SimpleNamespace(content=json.dumps({"claims": [{"text": "It reads items[0].", "evidence_ids": ["E6"], "quotes": {"E6": "xxx"}}]}))
     completion = Mock(return_value=SimpleNamespace(choices=[SimpleNamespace(message=message)]))
     monkeypatch.setitem(sys.modules, "litellm", SimpleNamespace(completion=completion))
     monkeypatch.setitem(sys.modules, "openai", SimpleNamespace(APIError=RuntimeError))

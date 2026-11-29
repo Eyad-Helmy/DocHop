@@ -121,12 +121,14 @@ def filter_chunks_by_blast_radius(
     graph: CodeGraph,
     start_symbol: str,
     max_hops: int | None = None,
+    *,
+    scope: set[str] | None = None,
 ) -> tuple[set[str], list[Chunk]]:
     """
     Keep only chunks whose owner_symbol_id is in `start_symbol`'s blast radius,
     or Markdown chunks whose text explicitly references a symbol in the blast radius.
     """
-    blast_symbols = compute_graph_blast_radius(
+    blast_symbols = scope if scope is not None else compute_graph_blast_radius(
         graph=graph,
         start_symbol=start_symbol,
         max_hops=max_hops,
@@ -223,6 +225,7 @@ def retrieve_graph_scoped(
     base_vector_index: VectorStoreIndex | None = None,
     *,
     cache_embeddings: bool = False,
+    scope: set[str] | None = None,
 ) -> GraphScopedRetrievalResult:
     """
     Run Hybrid (BGE Vector + BM25 Reciprocal Rank Fusion) retrieval restricted
@@ -238,6 +241,7 @@ def retrieve_graph_scoped(
         graph=graph,
         start_symbol=start_symbol,
         max_hops=max_hops,
+        scope=scope,
     )
 
     if not scoped_chunks:

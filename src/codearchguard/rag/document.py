@@ -12,6 +12,7 @@ class Document:
     end_line: int
     text: str
     lines_aligned: bool = True
+    retained_lines: tuple[int, ...] = ()
 
 
 
@@ -30,3 +31,4 @@ class Chunk:
     end_char: int
     context: str
     embedding: list[float] | None = None
+    retained_lines: tuple[int, ...] = ()

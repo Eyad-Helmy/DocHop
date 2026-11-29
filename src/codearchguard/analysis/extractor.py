@@ -316,6 +316,11 @@ def extract_graph(root: str | Path, source_roots: Iterable[str | Path] | None = 
     for info in files:
         _collect_relations(graph, info, collect_inheritance=False, collect_calls=True)
         _mark_entry_points(graph, info)
+    from codearchguard.analysis.test_selection import pytest_selectors
+    selectors = pytest_selectors(graph)
+    for call in graph.edges_of(EdgeKind.CALLS):
+        if call.src in selectors:
+            graph.add_edge(Edge(call.src, call.dst, EdgeKind.TESTS, call.line))
     return graph
 
 

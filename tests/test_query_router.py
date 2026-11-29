@@ -52,7 +52,7 @@ def test_cli_global_vector_to_cited_answer(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("CAG_LLM_MODEL", "gemini/test")
     monkeypatch.setenv("GEMINI_API_KEY", "test")
     monkeypatch.setattr(answer, "find_spec", lambda _: True)
-    content = json.dumps({"claims": [{"text": "Deploy on Friday.", "evidence_ids": ["E1"]}]})
+    content = json.dumps({"claims": [{"text": "Deploy on Friday.", "evidence_ids": ["E1"], "quotes": {"E1": "Deploy on Friday."}}]})
     completion = Mock(return_value=SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content))]))
     monkeypatch.setitem(sys.modules, "litellm", SimpleNamespace(completion=completion))
     (tmp_path / "deployment.md").write_text("Deploy on Friday.")

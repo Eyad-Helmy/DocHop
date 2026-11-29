@@ -1,0 +1,124 @@
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import sys
+import threading
+from types import SimpleNamespace
+from urllib.request import Request, urlopen
+from http.server import ThreadingHTTPServer
+
+import pytest
+
+from codearchguard.analysis.test_selection import targeted_tests
+from codearchguard.rag.answer import _render_claims
+from codearchguard.rag.evidence import check_snapshot, verify_hits
+from codearchguard.rag.graph_scoped_retriever import compute_graph_blast_radius
+from codearchguard.rag.prepared import prepare_repository
+
+
+def test_matching_selectors_collect_and_exclude_unrelated(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "cache"))
+    (tmp_path / "billing.py").write_text("def price(): return 42\ndef checkout(): return price()\n")
+    (tmp_path / "test_billing.py").write_text(
+        "from billing import checkout\nclass TestCart:\n"
+        "    def test_total(self): assert checkout() == 42\n"
+        "def test_unrelated(): assert True\n"
+    )
+    graph, _ = prepare_repository(tmp_path)
+    selectors = targeted_tests(graph, compute_graph_blast_radius(graph, "billing.price"))
+    assert selectors == ["test_billing.py::TestCart::test_total"]
+    check = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", *selectors],
+                           cwd=tmp_path, capture_output=True, text=True, check=True)
+    assert selectors[0] in check.stdout and "test_unrelated" not in check.stdout
+    assert targeted_tests(graph, set()) == []
+
+
+def test_evidence_validation_and_snapshot_change(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "cache"))
+    source = tmp_path / "billing.py"
+    source.write_text('def price():\n    """A price."""\n    return 42\n')
+    graph, chunks = prepare_repository(tmp_path)
+    code = next(c for c in chunks if c.source_type == "code")
+    assert list(code.retained_lines) == [1, 3]
+    meta = {k: getattr(code, k) for k in ("source_file", "source_type", "owner_symbol_id", "start_line", "end_line")}
+    hit = SimpleNamespace(node=SimpleNamespace(node_id=code.id, text=code.text, metadata=meta))
+    result = SimpleNamespace(results=[hit], blast_radius_symbols={"billing.price"})
+    assert verify_hits(tmp_path, graph, chunks, result) == [hit]
+    result.blast_radius_symbols.clear()
+    assert not verify_hits(tmp_path, graph, chunks, result)
+    result.blast_radius_symbols.add("billing.price")
+    meta["start_line"] = 2
+    assert not verify_hits(tmp_path, graph, chunks, result)
+    meta["start_line"] = 1
+    source.write_text(source.read_text().replace("42", "99"))
+    assert not verify_hits(tmp_path, graph, chunks, result)
+    with pytest.raises(ValueError, match="changed"):
+        check_snapshot(tmp_path, graph)
+
+
+def test_wrong_quote_fails_even_with_real_evidence_id():
+    claim = {"text": "Returns 99.", "evidence_ids": ["E1"], "quotes": {"E1": "return 99"}}
+    with pytest.raises(ValueError, match="quote"):
+        _render_claims(json.dumps({"claims": [claim]}), {"E1"}, {"E1": "return 42"})
+
+
+def test_browser_question_uses_shared_router(tmp_path, monkeypatch):
+    from codearchguard import cli
+    path = Path(cli.__file__).with_name("ui-2.py")
+    spec = importlib.util.spec_from_file_location("dochop_ui_test", path)
+    ui = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, ui)
+    spec.loader.exec_module(ui)
+    (tmp_path / "shop.py").write_text("def price(): return 1\ndef total(): return price()\n")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "cache"))
+    entry = SimpleNamespace(repo_path=tmp_path, rel_or_display_path="shop")
+    monkeypatch.setattr(ui.ENGINE, "get_active_entry", lambda: entry)
+    with ThreadingHTTPServer(("127.0.0.1", 0), ui.CodeArchGuardHTTPHandler) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            url = f"http://127.0.0.1:{server.server_port}/api/ask"
+            body = json.dumps({"repo": "shop", "question": "Who calls price?"}).encode()
+            request = Request(url, data=body, headers={"Content-Type": "application/json"})
+            with urlopen(request, timeout=15) as response:
+                result = json.load(response)
+            assert result["route"] == "graph" and result["target"] == "shop.price"
+            assert result["snapshot"] and "shop.total (shop.py:2)" in result["answer"]
+        finally:
+            server.shutdown()
+            thread.join()
+
+def test_hybrid_answer_cites_adr_and_selects_only_relevant_test(tmp_path, monkeypatch):
+    from llama_index.core.embeddings import MockEmbedding
+    from codearchguard.rag import answer, llama_embedder
+
+    (tmp_path / "billing.py").write_text("def price(): return 42\ndef checkout(): return price()\n")
+    (tmp_path / "adr.md").write_text("billing.checkout must finish within 200ms.")
+    (tmp_path / "test_billing.py").write_text(
+        "from billing import checkout\ndef test_total(): assert checkout() == 42\n"
+        "def test_other(): assert True\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "cache"))
+    monkeypatch.setenv("GEMINI_API_KEY", "fixture")
+    monkeypatch.setenv("CAG_LLM_MODEL", "gemini/test")
+    monkeypatch.setattr(answer, "find_spec", lambda name: True)
+    model = MockEmbedding(embed_dim=3)
+    embedder = SimpleNamespace(model_name="test", model=model, embed_documents=model.get_text_embedding_batch)
+    monkeypatch.setattr(llama_embedder, "LlamaBGEEmbedder", lambda: embedder)
+
+    def completion(**kwargs):
+        evidence = json.loads(kwargs["messages"][1]["content"])["excerpts"]
+        ref = next(item["id"] for item in evidence if "within 200ms" in item["text"])
+        claim = {"text": "Checkout must finish within 200ms.", "evidence_ids": [ref],
+                 "quotes": {ref: "within 200ms"}}
+        message = SimpleNamespace(content=json.dumps({"claims": [claim]}))
+        return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+    monkeypatch.setitem(sys.modules, "litellm", SimpleNamespace(completion=completion))
+    details = {}
+    response = answer.ask_repository(tmp_path, "billing.price", "Which checkout constraint applies?",
+                                     top_k=12, details=details)
+    assert "adr.md:1-1" in response and "test_billing.py::test_total" in response
+    assert "test_billing.py::test_other" not in response and details["route"] == "hybrid"

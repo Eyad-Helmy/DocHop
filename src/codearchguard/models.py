@@ -21,6 +21,7 @@ class NodeRole(str, Enum):
 class EdgeKind(str, Enum):
     DEFINES = "DEFINES"      # Module/Class -> Class/Function
     IMPORTS = "IMPORTS"      # Module -> Module
+    TESTS = "TESTS"
     CALLS = "CALLS"          # Function -> Function
     INHERITS = "INHERITS"    # Class -> Class
     DOCUMENTED_BY = "DOCUMENTED_BY"  # Symbol -> documentation chunk
@@ -60,6 +61,9 @@ class CodeGraph:
     repository_root: str = ""
     commit_hash: str | None = None
     is_dirty: bool | None = None
+
+    content_fingerprint: str = ""
+    persisted_digest: str = ""
 
     def add_node(self, node: Node) -> None:
         self.nodes[node.id] = node

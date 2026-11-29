@@ -1,23 +1,43 @@
 """Persist snapshot-scoped CodeGraphs into Neo4j 5."""
 from __future__ import annotations
 
+from dataclasses import asdict
 import hashlib
+import json
 
 from codearchguard.models import CodeGraph, EdgeKind, Node, NodeKind, NodeRole
 
 
 SCHEMA = [
+    "CREATE CONSTRAINT dochop_snapshot_key IF NOT EXISTS FOR (s:DocHopSnapshot) REQUIRE s.key IS UNIQUE",
     "CREATE CONSTRAINT code_snapshot_id IF NOT EXISTS FOR (n:CodeNode) REQUIRE n.snapshot_id IS UNIQUE",
     "CREATE INDEX code_kind IF NOT EXISTS FOR (n:CodeNode) ON (n.kind)",
     "CREATE INDEX code_owner_symbol IF NOT EXISTS FOR (n:CodeNode) ON (n.owner_symbol_id)",
 ]
 
 
-def _snapshot_namespace(graph: CodeGraph) -> str:
+def _revision_namespace(graph: CodeGraph) -> str:
     """Stable namespace for a repository checkout; dirty is metadata, not identity."""
     revision = graph.commit_hash or "unversioned"
     raw = f"{graph.repository_root}\0{revision}".encode("utf-8")
     return hashlib.sha256(raw).hexdigest()
+
+
+def _snapshot_namespace(graph: CodeGraph) -> str:
+    revision = _revision_namespace(graph)
+    return f"{revision}:{graph.persisted_digest}" if graph.persisted_digest else revision
+
+
+def _graph_digest(graph: CodeGraph) -> str:
+    digest = hashlib.sha256(b"dochop-graph-v1")
+    digest.update(graph.content_fingerprint.encode())
+    for key in sorted(graph.nodes):
+        fields = asdict(graph.nodes[key])
+        fields["roles"] = sorted(fields["roles"])
+        digest.update(json.dumps(fields, sort_keys=True).encode())
+    for edge in sorted(graph.edges, key=lambda e: (e.src, e.dst, e.kind, e.line)):
+        digest.update(json.dumps([edge.src, edge.dst, edge.kind, edge.line]).encode())
+    return digest.hexdigest()
 
 
 def _snapshot_node_id(graph: CodeGraph, node_id: str) -> str:
@@ -96,8 +116,10 @@ class Neo4jStore:
     def clear(self):
         with self._driver.session() as session:
             session.run("MATCH (n:CodeNode) DETACH DELETE n")
+            session.run("MATCH (s:DocHopSnapshot) DELETE s")
 
     def save(self, graph: CodeGraph, batch: int = 500):
+        graph.persisted_digest = _graph_digest(graph)
         namespace = _snapshot_namespace(graph)
         nodes = [
             dict(
@@ -136,13 +158,48 @@ class Neo4jStore:
                     for edge in graph.edges_of(kind)
                 ]
                 for index in range(0, len(rows), batch):
+                    properties = " {line: r.line}" if kind == EdgeKind.CALLS else ""
                     session.run(
                         f"UNWIND $rows AS r "
                         f"MATCH (a:CodeNode {{snapshot_id: r.src}}), "
                         f"(b:CodeNode {{snapshot_id: r.dst}}) "
-                        f"MERGE (a)-[e:{kind.value}]->(b) SET e.line = r.line",
+                        f"MERGE (a)-[e:{kind.value}{properties}]->(b) SET e.line = r.line",
                         rows=rows[index:index + batch],
                     )
+
+            # Publish only after all node and edge batches have committed.
+            session.run(
+                "MERGE (:DocHopSnapshot {key: $namespace}) "
+                "MERGE (latest:DocHopSnapshot {key: $revision}) SET latest.digest = $digest",
+                namespace=namespace, revision=_revision_namespace(graph), digest=graph.persisted_digest,
+            )
+
+    def select_exact_snapshot(self, graph: CodeGraph) -> None:
+        graph.persisted_digest = _graph_digest(graph)
+        with self._driver.session() as session:
+            found = list(session.run("MATCH (s:DocHopSnapshot {key: $key}) RETURN s.key",
+                                     key=_snapshot_namespace(graph)))
+        if not found:
+            raise SnapshotNotFoundError("No saved Neo4j graph matches this checkout. Run cag analyze with --neo4j-uri.")
+
+    def select_latest_snapshot(self, graph: CodeGraph) -> None:
+        with self._driver.session() as session:
+            rows = list(session.run("MATCH (s:DocHopSnapshot {key: $key}) RETURN s.digest AS digest",
+                                    key=_revision_namespace(graph)))
+        # Existing impact callers can still read pre-versioned graphs.
+        graph.persisted_digest = rows[0]["digest"] if rows else ""
+
+    def direct_callers(self, graph: CodeGraph, symbol: str) -> list[tuple[str, int]]:
+        with self._driver.session() as session:
+            rows = list(session.run(
+                "MATCH (target:CodeNode {snapshot_id: $target}) "
+                "OPTIONAL MATCH (caller:CodeNode)-[c:CALLS]->(target) "
+                "RETURN DISTINCT caller.id AS caller, c.line AS line ORDER BY caller, line",
+                target=_snapshot_node_id(graph, symbol),
+            ))
+        if not rows:
+            raise SnapshotNotFoundError(f"Missing symbol in saved Neo4j graph: {symbol}")
+        return [(row["caller"], row["line"]) for row in rows if row["caller"] is not None]
 
     def blast_radius(
         self,
@@ -162,6 +219,8 @@ class Neo4jStore:
         """
         hops = _validated_hops(max_hops)
         node_limit = _validated_max_nodes(max_nodes)
+        if not graph.persisted_digest:
+            self.select_latest_snapshot(graph)
         start_snapshot_id = _snapshot_node_id(graph, start_symbol)
         fields = self._node_fields("node")
 

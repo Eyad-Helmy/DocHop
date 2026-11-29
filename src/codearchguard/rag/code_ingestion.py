@@ -51,16 +51,16 @@ def _extract_class_code(source_lines, class_node):
                 range(start_line, end_line + 1)
             )
 
-    result = []
+    retained = []
 
     for line_number in range(
         class_node.lineno,
         (class_node.end_lineno or class_node.lineno) + 1
     ):
         if line_number not in excluded_lines:
-            result.append(source_lines[line_number - 1])
+            retained.append(line_number)
 
-    return "".join(result).strip()
+    return "".join(source_lines[i - 1] for i in retained).strip(), tuple(retained)
 
 
 def _find_class_node(tree, start_line, end_line):
@@ -90,15 +90,15 @@ def _extract_function_code(source_lines, func_node):
         end_line = doc_stmt.end_lineno or doc_stmt.lineno
         excluded_lines.update(range(start_line, end_line + 1))
 
-    result = []
+    retained = []
     for line_number in range(
         func_node.lineno,
         (func_node.end_lineno or func_node.lineno) + 1
     ):
         if line_number not in excluded_lines:
-            result.append(source_lines[line_number - 1])
+            retained.append(line_number)
 
-    return "".join(result).strip()
+    return "".join(source_lines[i - 1] for i in retained).strip(), tuple(retained)
 
 def _find_function_node(tree, start_line, end_line):
     for node in ast.walk(tree):
@@ -158,7 +158,7 @@ def extract_code_documents(
             if class_node is None:
                 continue
 
-            code_text = _extract_class_code(
+            code_text, retained = _extract_class_code(
                 source_lines,
                 class_node
             )
@@ -174,7 +174,7 @@ def extract_code_documents(
             if func_node is None:
                 continue
 
-            code_text = _extract_function_code(
+            code_text, retained = _extract_function_code(
                 source_lines,
                 func_node
             )
@@ -189,6 +189,7 @@ def extract_code_documents(
             source_file=node.file,
             start_line=node.start_line,
             end_line=node.end_line,
+            retained_lines=retained,
             text=code_text
         )
 

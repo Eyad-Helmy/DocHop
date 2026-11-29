@@ -153,7 +153,8 @@ def _render_static_png(graph: CodeGraph, blast_set: set[str], out_file: Path) ->
     for node in graph.nodes.values():
         G.add_node(node.id, kind=node.kind)
     for edge in graph.edges:
-        G.add_edge(edge.src, edge.dst, kind=edge.kind)
+        if edge.kind in edge_styles:
+            G.add_edge(edge.src, edge.dst, kind=edge.kind)
 
     fig, ax = plt.subplots(figsize=(18, 11))
     fig.patch.set_facecolor("#0F172A")
@@ -1342,6 +1343,14 @@ INDEX_HTML = r"""<!DOCTYPE html>
       <div style="margin-bottom:8px; font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">
         ⚡ 1-Click Instructor Walkthrough Presets (Tailored to Active Repository):
       </div>
+      <div class="control-bar">
+        <label>Question <input id="askQuestion" class="input-text" type="text"></label>
+        <label>Symbol (optional) <input id="askSymbol" class="input-text" type="text"></label>
+        <button id="askSubmit" class="btn-primary" onclick="askRepository()">Ask repository</button>
+      </div>
+      <pre id="askAnswer" style="white-space:pre-wrap" aria-live="polite"></pre>
+      <div id="askSources"></div>
+
       <div class="presets-row" id="ragPresetsRow"></div>
 
       <div class="control-bar">
@@ -1579,6 +1588,8 @@ INDEX_HTML = r"""<!DOCTYPE html>
           return;
         }
         REPO_DATA = data;
+        document.getElementById('askAnswer').textContent = '';
+        document.getElementById('askSources').replaceChildren();
         BLAST_SET = null;
         BLAST_TARGET = null;
         SELECTED_NODE_ID = data.default_symbol || null;
@@ -2292,6 +2303,41 @@ INDEX_HTML = r"""<!DOCTYPE html>
       runComparativeRag();
     }
 
+    async function askRepository() {
+      const question = document.getElementById('askQuestion').value.trim();
+      if (!question || !REPO_DATA) return;
+      const repo = REPO_DATA;
+      const output = document.getElementById('askAnswer');
+      const sources = document.getElementById('askSources');
+      const button = document.getElementById('askSubmit');
+      button.disabled = true;
+      output.textContent = 'Searching repository…';
+      sources.replaceChildren();
+      try {
+        const response = await fetch('/api/ask', {method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({question, symbol:document.getElementById('askSymbol').value,
+                               repo:repo.repo_path})});
+        const data = await response.json();
+        if (repo !== REPO_DATA) return;
+        if (!response.ok) throw new Error(data.error);
+        output.textContent = [data.route + ' — ' + data.reason, data.graph_backend, data.target,
+          'Snapshot ' + (data.snapshot || 'unavailable') + ' | ' + data.elapsed_ms + ' ms',
+          data.dynamic_warning ? 'Static analysis detected dynamic behavior in this symbol.' : '',
+          data.answer].filter(Boolean).join('\n');
+        for (const item of data.sources) {
+          const block = document.createElement('details');
+          const label = document.createElement('summary');
+          label.textContent = '[' + item.id + '] ' + item.file + ':' + item.start + '-' + item.end;
+          const excerpt = document.createElement('pre');
+          excerpt.textContent = item.excerpt;
+          block.append(label, excerpt);
+          sources.append(block);
+        }
+      } catch (e) { if (repo === REPO_DATA) output.textContent = e.message; }
+      finally { button.disabled = false; }
+    }
+
     async function runComparativeRag() {
       const query = document.getElementById('ragQueryInput').value.trim();
       const sym = document.getElementById('ragSymbolSelect').value;
@@ -2451,6 +2497,32 @@ class CodeArchGuardHTTPHandler(BaseHTTPRequestHandler):
 
     def _send_json(self, payload: dict[str, Any], status: int = 200) -> None:
         self._send_bytes(json.dumps(payload, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8", status=status)
+
+    def do_POST(self) -> None:
+        if self.path != "/api/ask":
+            return self._send_json({"error": "Unknown endpoint"}, 404)
+        if self.headers.get_content_type() != "application/json":
+            return self._send_json({"error": "Expected JSON"}, 415)
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 32768:
+                raise ValueError("Invalid question size.")
+            body = json.loads(self.rfile.read(length))
+            entry = ENGINE.get_active_entry()
+            if body.get("repo") != entry.rel_or_display_path:
+                raise ValueError("Repository selection changed. Reload the repository.")
+            from codearchguard.rag.answer import ask_repository
+
+            started = time.perf_counter()
+            result = {}
+            result["answer"] = ask_repository(entry.repo_path, body.get("symbol") or None,
+                                              body["question"], details=result)
+            result["elapsed_ms"] = round((time.perf_counter() - started) * 1000)
+            self._send_json(result)
+        except (ValueError, KeyError, TypeError, AttributeError, RuntimeError) as exc:
+            self._send_json({"error": str(exc)}, 400)
+        except Exception:
+            self._send_json({"error": "Repository query failed."}, 500)
 
     def do_GET(self) -> None:
         parsed = urllib.parse.urlparse(self.path)

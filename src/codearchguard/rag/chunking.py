@@ -152,6 +152,7 @@ def chunk_documents(
                     start_line=document.start_line,
                     end_line=document.end_line,
                     chunk_index=0,
+                    retained_lines=document.retained_lines,
                     text=text,
                     start_char=0,
                     end_char=len(document.text),

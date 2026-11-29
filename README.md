@@ -22,6 +22,31 @@ set `GEMINI_API_KEY` in the environment or the working directory's `.env`. The d
 and supply `OPENROUTER_API_KEY`. Each generated claim must cite a supplied excerpt ID.
 The printed source locations let you check whether the excerpt supports the claim.
 
+To use a saved Neo4j graph, publish the analyzed checkout and point the query to the same server.
+Use the same credentials for both steps. The example assumes `NEO4J_PASSWORD` is set in PowerShell.
+
+```powershell
+cag analyze tests/fixtures/sample_repo --neo4j-uri bolt://localhost:7687 --user neo4j --password "$env:NEO4J_PASSWORD"
+cag ask tests/fixtures/sample_repo "Who calls make_item?" --neo4j-uri bolt://localhost:7687
+cag ask tests/fixtures/sample_repo "What is the blast radius of make_item?" --neo4j-uri bolt://localhost:7687
+```
+
+Set `CAG_NEO4J_URI`, `NEO4J_USER` and `NEO4J_PASSWORD` in the environment or the demo working directory's
+`.env` for the same behavior in CLI and browser. Caller and impact lookups run on the saved graph.
+Targeted explanations rank local excerpts inside the database-computed scope. Global vector search
+uses no graph service. A missing or outdated snapshot produces an error with a republish instruction.
+Republish older snapshots once to use exact graph matching with `ask`.
+
+The CLI checks the retrieved text against its graph record, file and source span. Each claim
+must include an exact supporting quote from every cited excerpt. A repository change while
+the LLM is answering invalidates the response. These checks establish source provenance.
+Review the excerpt to judge whether it supports the interpretation.
+
+For a targeted explanation, DocHop also prints a pytest command using statically resolved
+calls from default pytest-style tests. Run it from the analyzed repository root. The local
+`cag impact` command also prints this selection. The demo's **Ask repository** form uses
+the same answer service and displays expandable excerpts, the route and the snapshot.
+
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![Architecture](https://img.shields.io/badge/architecture-GraphRAG-success.svg)](#architecture)
 [![Embeddings](https://img.shields.io/badge/embeddings-BGE--small--en--v1.5%20(Local)-brightgreen.svg)](#local-embeddings--caching)

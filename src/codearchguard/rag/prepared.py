@@ -19,8 +19,8 @@ def _database():
     return sqlite3.connect(directory / "ask-v1.sqlite", timeout=30)
 
 
-def _fingerprint(root):
-    digest = hashlib.sha256(b"source-locations-v2")
+def repository_fingerprint(root):
+    digest = hashlib.sha256(b"source-lines-tests-v3")
     digest.update(json.dumps([str(p) for p in discover_source_roots(root)]).encode())
     files = list(iter_python_files(root))
     files.extend(p for p in root.rglob("*.md") if not _should_skip_markdown_path(p.relative_to(root)))
@@ -34,7 +34,7 @@ def prepare_repository(repo):
     from contextlib import closing
 
     root = repo.resolve()
-    fingerprint = _fingerprint(root)
+    fingerprint = repository_fingerprint(root)
     with closing(_database()) as db, db:
         db.execute("CREATE TABLE IF NOT EXISTS snapshots (root TEXT PRIMARY KEY, fingerprint TEXT, data TEXT)")
         row = db.execute("SELECT data FROM snapshots WHERE root=? AND fingerprint=?",
@@ -43,6 +43,7 @@ def prepare_repository(repo):
             data = json.loads(row[0])
             commit, dirty = _git_snapshot(root)
             graph = CodeGraph(repository_root=str(root), commit_hash=commit, is_dirty=dirty)
+            graph.content_fingerprint = fingerprint
             for item in data["nodes"]:
                 item["kind"] = NodeKind(item["kind"])
                 item["roles"] = frozenset(map(NodeRole, item["roles"]))
@@ -59,9 +60,11 @@ def prepare_repository(repo):
         data = {"nodes": [dict(asdict(n), roles=list(n.roles)) for n in graph.nodes.values()],
                 "edges": [asdict(e) for e in graph.edges],
                 "chunks": [asdict(c) for c in result.chunks]}
-        if _fingerprint(root) == fingerprint:
-            db.execute("INSERT OR REPLACE INTO snapshots VALUES (?, ?, ?)",
-                       (str(root), fingerprint, json.dumps(data)))
+        if repository_fingerprint(root) != fingerprint:
+            raise ValueError("Repository changed during ingestion. Retry the question.")
+        graph.content_fingerprint = fingerprint
+        db.execute("INSERT OR REPLACE INTO snapshots VALUES (?, ?, ?)",
+                   (str(root), fingerprint, json.dumps(data)))
         return graph, result.chunks
 
 

@@ -50,6 +50,11 @@ def _format_node_tags(node: Node) -> str:
 
 
 def _run_analyze(args: argparse.Namespace) -> None:
+    if args.neo4j_uri:
+        from codearchguard.rag.prepared import repository_fingerprint
+
+        root = Path(args.repo).resolve()
+        fingerprint = repository_fingerprint(root)
     graph = _build_graph(args.repo, args.source_root, include_docs=not args.no_docs)
     roles = Counter(role.value for node in graph.nodes.values() for role in node.roles)
     dynamic_count = sum(1 for node in graph.nodes.values() if node.has_dynamic_warning)
@@ -63,6 +68,9 @@ def _run_analyze(args: argparse.Namespace) -> None:
     if args.neo4j_uri:
         from codearchguard.graph.neo4j_store import Neo4jStore
 
+        if repository_fingerprint(root) != fingerprint or _git_snapshot(root)[0] != graph.commit_hash:
+            raise ValueError("Repository changed during analysis. Retry before publishing to Neo4j.")
+        graph.content_fingerprint = fingerprint
         store = Neo4jStore(args.neo4j_uri, args.user, args.password)
         try:
             store.init_schema()
@@ -131,6 +139,10 @@ def _run_impact(args: argparse.Namespace) -> None:
     for node in tests:
         print(f"  - {node.id} ({node.file}:{node.start_line})")
 
+    if not args.neo4j_uri:
+        from codearchguard.analysis.test_selection import pytest_instruction
+
+        print(pytest_instruction(graph, {node.id for node in impacted}))
     print(f"\nRelated DocChunks ({len(docs)}):")
     for node in docs:
         print(f"  - {node.id} [{node.source_type}] ({node.file}:{node.start_line}-{node.end_line})")
@@ -162,6 +174,7 @@ def main(argv=None):
     ask_parser.add_argument("question")
     ask_parser.add_argument("--top-k", type=int, help="Number of ranked excerpts for LLM answers")
 
+    ask_parser.add_argument("--neo4j-uri", help="Read the graph route or hybrid scope from this Neo4j store")
     ask_parser.add_argument("--show-route", action="store_true", help="Print the route and reason before execution")
 
     args = parser.parse_args(argv)
@@ -177,7 +190,7 @@ def main(argv=None):
                 print(f"Route: {route.name}. {route.reason}", flush=True)
 
             print(ask_repository(args.repo, args.symbol, args.question, top_k=args.top_k,
-                                 on_route=show_route if args.show_route else None))
+                                 on_route=show_route if args.show_route else None, neo4j_uri=args.neo4j_uri))
         except (ValueError, RuntimeError) as error:
             ask_parser.exit(1, f"cag ask: {error}\n")
 
