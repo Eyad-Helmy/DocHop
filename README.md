@@ -47,6 +47,24 @@ calls from default pytest-style tests. Run it from the analyzed repository root.
 `cag impact` command also prints this selection. The demo's **Ask repository** form uses
 the same answer service and displays expandable excerpts, the route and the snapshot.
 
+### Compare answer quality
+
+In the demo RAG tab, select a symbol, question and top-k, then click **Compare answers**.
+The two columns run global dense search and graph-scoped hybrid search on the same checkout
+with the same embedder, target, excerpt limit, generation model and citation checks.
+The comparison makes up to two model calls per click. The older hybrid retrieval preview
+remains available for inspecting chunk rankings.
+
+To run the six labeled cases on the fixture and the pinned Flask submodule from the project root:
+
+```powershell
+git submodule update --init tests/fixtures/flask
+.\venv\Scripts\python.exe -m evaluation.run --output "$env:TEMP/dochop-quality.json"
+```
+
+Add `--retrieval-only` to score retrieval with BGE without invoking the LLM.
+See [the evaluation protocol](evaluation/README.md) for scoring and interpretation.
+
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![Architecture](https://img.shields.io/badge/architecture-GraphRAG-success.svg)](#architecture)
 [![Embeddings](https://img.shields.io/badge/embeddings-BGE--small--en--v1.5%20(Local)-brightgreen.svg)](#local-embeddings--caching)

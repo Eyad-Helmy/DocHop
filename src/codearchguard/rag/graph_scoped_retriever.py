@@ -166,8 +166,8 @@ def _hydrate_embeddings_from_index(
 DEFAULT_TOP_K = 5
 
 
-def _dense_retriever(chunks, embedder, top_k, cache_embeddings):
-    nodes = [
+def dense_nodes(chunks):
+    return [
         TextNode(
             id_=chunk.id,
             text=chunk.text,
@@ -184,6 +184,10 @@ def _dense_retriever(chunks, embedder, top_k, cache_embeddings):
         for chunk in chunks
     ]
 
+
+
+def _dense_retriever(chunks, embedder, top_k, cache_embeddings):
+    nodes = dense_nodes(chunks)
     if cache_embeddings:
         from codearchguard.rag.prepared import hydrate_scope_embeddings
 
@@ -203,7 +207,7 @@ def _dense_retriever(chunks, embedder, top_k, cache_embeddings):
 class GlobalRetrievalResult:
     query: str
     results: list[NodeWithScore]
-    target_symbol: None = None
+    target_symbol: str | None = None
 
 
 def retrieve_global(query: str, chunks: list[Chunk], embedder: LlamaBGEEmbedder,

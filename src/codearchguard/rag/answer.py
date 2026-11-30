@@ -16,6 +16,27 @@ if TYPE_CHECKING:
 ABSTENTION = "Insufficient repository evidence."
 
 
+EXCERPT_LIMIT = 2500
+
+
+class InvalidAnswerError(RuntimeError):
+    """The generated answer failed the evidence checks."""
+
+
+def configured_model() -> str:
+    model = os.environ.get("CAG_LLM_MODEL", "gemini/gemini-flash-latest").strip()
+    provider = model.partition("/")[0]
+    key = {"gemini": "GEMINI_API_KEY", "openrouter": "OPENROUTER_API_KEY"}.get(provider)
+    if not key or not model.partition("/")[2]:
+        raise ValueError("Set CAG_LLM_MODEL to gemini/<model> or openrouter/<model>.")
+    if not os.environ.get(key, "").strip():
+        raise ValueError(f"Set {key} in your environment to use {model}.")
+    if find_spec("litellm") is None:
+        raise RuntimeError('Install LLM support with pip install -e ".[llm]".')
+
+    return model
+
+
 def _render_claims(answer: str, evidence_ids: set[str], excerpts: dict[str, str] | None = None) -> str:
     payload = json.loads(answer)
     claims = payload.get("claims") if isinstance(payload, dict) else None
@@ -43,7 +64,8 @@ def _render_claims(answer: str, evidence_ids: set[str], excerpts: dict[str, str]
     return "\n".join(lines) if lines else ABSTENTION
 
 
-def generate_answer(result: GraphScopedRetrievalResult | GlobalRetrievalResult, model: str) -> str:
+def generate_answer(result: GraphScopedRetrievalResult | GlobalRetrievalResult, model: str,
+                    *, claims_out: list | None = None) -> str:
     if not result.results:
         return "No repository evidence was found for this question."
 
@@ -55,7 +77,7 @@ def generate_answer(result: GraphScopedRetrievalResult | GlobalRetrievalResult, 
     for number, hit in enumerate(result.results, 1):
         meta = hit.node.metadata
         ref = f"E{number}"
-        excerpts.append({"id": ref, "symbol": meta["owner_symbol_id"], "text": hit.node.text[:2500]})
+        excerpts.append({"id": ref, "symbol": meta["owner_symbol_id"], "text": hit.node.text[:EXCERPT_LIMIT]})
         locations.append(f"[{ref}] {meta['source_file']}:{meta['start_line']}-{meta['end_line']}")
 
     prompt = {
@@ -83,9 +105,12 @@ def generate_answer(result: GraphScopedRetrievalResult | GlobalRetrievalResult, 
     answer = answer.strip()
     try:
         by_id = {item["id"]: item["text"] for item in excerpts}
-        answer = _render_claims(answer, set(by_id), by_id)
+        rendered = _render_claims(answer, set(by_id), by_id)
+        if claims_out is not None:
+            claims_out.extend(json.loads(answer)["claims"])
+        answer = rendered
     except ValueError as error:
-        raise RuntimeError(f"Answer withheld: {error}\nRetrieved sources:\n{sources}") from None
+        raise InvalidAnswerError(f"Answer withheld: {error}\nRetrieved sources:\n{sources}") from None
     return f"{answer}\n\nRetrieved sources:\n{sources}"
 
 
@@ -157,15 +182,7 @@ def ask_repository(
             return f"No direct callers of {symbol} were found by static analysis."
         return "\n".join(f"{src} ({graph.nodes[src].file}:{line})" for src, line in callers)
 
-    model = os.environ.get("CAG_LLM_MODEL", "gemini/gemini-flash-latest").strip()
-    provider = model.partition("/")[0]
-    key = {"gemini": "GEMINI_API_KEY", "openrouter": "OPENROUTER_API_KEY"}.get(provider)
-    if not key or not model.partition("/")[2]:
-        raise ValueError("Set CAG_LLM_MODEL to gemini/<model> or openrouter/<model>.")
-    if not os.environ.get(key, "").strip():
-        raise ValueError(f"Set {key} in your environment to use {model}.")
-    if find_spec("litellm") is None:
-        raise RuntimeError('Install LLM support with pip install -e ".[llm]".')
+    model = configured_model()
 
     from codearchguard.rag.llama_embedder import LlamaBGEEmbedder
 
@@ -205,7 +222,7 @@ def ask_repository(
         details["sources"] = [
             {"id": f"E{i}", "file": hit.node.metadata["source_file"],
              "start": hit.node.metadata["start_line"], "end": hit.node.metadata["end_line"],
-             "excerpt": hit.node.text[:2500]}
+             "excerpt": hit.node.text[:EXCERPT_LIMIT]}
             for i, hit in enumerate(result.results, 1)
         ]
     if route.name == "hybrid":

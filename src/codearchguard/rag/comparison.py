@@ -1,0 +1,75 @@
+"""Compare two retrieval methods using one checkout, question and generation policy."""
+from pathlib import Path
+from time import perf_counter
+import os
+
+from dotenv import load_dotenv
+
+from codearchguard.rag.answer import (
+    ABSTENTION, EXCERPT_LIMIT, InvalidAnswerError, _saved_graph_query, configured_model, generate_answer,
+)
+from codearchguard.rag.evidence import check_snapshot, verify_hits
+from codearchguard.rag.graph_scoped_retriever import DEFAULT_TOP_K, dense_nodes, retrieve_global, retrieve_graph_scoped
+from codearchguard.rag.llama_embedder import LlamaBGEEmbedder
+from codearchguard.rag.prepared import hydrate_scope_embeddings, prepare_repository
+from codearchguard.rag.router import resolve_symbol
+
+
+def compare_repository(repo: Path, symbol: str, question: str, top_k: int = DEFAULT_TOP_K,
+                       *, embedder=None, retrieval_only=False):
+    if not question.strip() or not symbol.strip() or not repo.is_dir():
+        raise ValueError("Select an existing repository, a target symbol and a question.")
+    if type(top_k) is not int or top_k < 1:
+        raise ValueError("Top-k must be a positive integer.")
+    load_dotenv(Path.cwd() / ".env", override=False)
+    model = None if retrieval_only else configured_model()
+    repo = repo.resolve()
+    graph, chunks = prepare_repository(repo)
+    target = resolve_symbol(symbol, graph)
+    if embedder is None:
+        embedder = LlamaBGEEmbedder()
+    report = dict(question=question, target=target, snapshot=graph.content_fingerprint,
+                  revision=graph.commit_hash, top_k=top_k, excerpt_chars=EXCERPT_LIMIT,
+                  embedding_model=embedder.model_name, generation_model=model, arms={})
+    # Warm both arms from the same corpus before timing either query.
+    started = perf_counter()
+    nodes = dense_nodes(chunks)
+    hydrate_scope_embeddings(nodes, embedder)
+    for chunk, node in zip(chunks, nodes, strict=True):
+        chunk.embedding = node.embedding
+    report["embedding_preparation_ms"] = round((perf_counter() - started) * 1000, 2)
+    for name in ("global_dense", "graph_hybrid"):
+        start = perf_counter()
+        if name == "global_dense":
+            result = retrieve_global(question, chunks, embedder, top_k)
+            result.target_symbol = target
+        else:
+            uri = os.getenv("CAG_NEO4J_URI")
+            scope = _saved_graph_query(uri, graph, target, "impact") if uri else None
+            result = retrieve_graph_scoped(question, target, graph, chunks, embedder, top_k,
+                                           cache_embeddings=True, scope=scope)
+        retrieval_ms = round((perf_counter() - start) * 1000, 2)
+        ranked = len(result.results)
+        result.results = verify_hits(repo, graph, chunks, result)
+        check_snapshot(repo, graph)
+        sources = [
+            dict(id=f"E{i}", chunk_id=hit.node.node_id, owner=hit.node.metadata["owner_symbol_id"],
+                 file=hit.node.metadata["source_file"], start=hit.node.metadata["start_line"],
+                 end=hit.node.metadata["end_line"], excerpt=hit.node.text[:EXCERPT_LIMIT])
+            for i, hit in enumerate(result.results, 1)
+        ]
+        arm = dict(sources=sources, retrieval_ms=retrieval_ms, rejected_hits=ranked - len(sources),
+                   status="retrieval_only", generation_ms=None, answer=None, claims=[])
+        report["arms"][name] = arm
+        if model is not None:
+            start = perf_counter()
+            try:
+                arm["answer"] = generate_answer(result, model, claims_out=arm["claims"]) if sources else ABSTENTION
+                arm["status"] = "abstained" if arm["answer"].splitlines()[0] == ABSTENTION else "answered"
+            except InvalidAnswerError as exc:
+                arm.update(status="invalid_answer", error=str(exc).splitlines()[0])
+            except RuntimeError as exc:
+                arm.update(status="provider_error", error=str(exc).splitlines()[0])
+            arm["generation_ms"] = round((perf_counter() - start) * 1000, 2)
+    check_snapshot(repo, graph)
+    return report

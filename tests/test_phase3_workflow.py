@@ -5,6 +5,7 @@ import subprocess
 import sys
 import threading
 from types import SimpleNamespace
+from unittest.mock import Mock
 from urllib.request import Request, urlopen
 from http.server import ThreadingHTTPServer
 
@@ -85,6 +86,16 @@ def test_browser_question_uses_shared_router(tmp_path, monkeypatch):
                 result = json.load(response)
             assert result["route"] == "graph" and result["target"] == "shop.price"
             assert result["snapshot"] and "shop.total (shop.py:2)" in result["answer"]
+
+            from codearchguard.rag import comparison
+            compare = Mock(return_value={"arms": {"global_dense": {}, "graph_hybrid": {}}})
+            monkeypatch.setattr(comparison, "compare_repository", compare)
+            payload = {"repo": "shop", "question": "How?", "symbol": "price", "top_k": 4}
+            request = Request(url.replace("/api/ask", "/api/compare"), data=json.dumps(payload).encode(),
+                              headers={"Content-Type": "application/json"})
+            with urlopen(request, timeout=15) as response:
+                assert set(json.load(response)["arms"]) == {"global_dense", "graph_hybrid"}
+            compare.assert_called_once_with(tmp_path, "price", "How?", 4)
         finally:
             server.shutdown()
             thread.join()

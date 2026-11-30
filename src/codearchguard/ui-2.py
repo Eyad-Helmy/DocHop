@@ -1371,13 +1371,20 @@ INDEX_HTML = r"""<!DOCTYPE html>
         </button>
       </div>
 
+      <section aria-labelledby="qualityLabel">
+        <h3 id="qualityLabel">Answer quality comparison</h3>
+        <button id="compareAnswers" class="btn-primary" onclick="compareAnswers()">Compare answers</button>
+        <span id="qualityStatus" role="status"></span>
+        <div class="rag-grid" id="qualityArms"></div>
+      </section>
+      <h3>Hybrid retrieval preview</h3>
       <div class="funnel-banner" id="ragFunnelBanner"></div>
 
       <div class="rag-grid">
         <div class="panel">
           <div class="panel-header" style="border-bottom:2px solid var(--crimson);">
             <h3 class="panel-title" style="color:#FCA5A5;">
-              ⚠️ Baseline: Naive Global Hybrid RAG (Unscoped Vector + BM25)
+              ⚠️ Global hybrid preview (vector + BM25)
             </h3>
             <span class="badge-pill" id="global-fp-badge" style="background:rgba(239,68,68,0.2); color:#FCA5A5; border-color:rgba(239,68,68,0.5);">Unfiltered Pool</span>
           </div>
@@ -1588,6 +1595,8 @@ INDEX_HTML = r"""<!DOCTYPE html>
           return;
         }
         REPO_DATA = data;
+        document.getElementById('qualityStatus').textContent = '';
+        document.getElementById('qualityArms').replaceChildren();
         document.getElementById('askAnswer').textContent = '';
         document.getElementById('askSources').replaceChildren();
         BLAST_SET = null;
@@ -2338,6 +2347,54 @@ INDEX_HTML = r"""<!DOCTYPE html>
       finally { button.disabled = false; }
     }
 
+    async function compareAnswers() {
+      const repo = REPO_DATA;
+      const question = document.getElementById('ragQueryInput').value.trim();
+      const symbol = document.getElementById('ragSymbolSelect').value;
+      if (!repo || !question || !symbol) return;
+      const status = document.getElementById('qualityStatus');
+      const container = document.getElementById('qualityArms');
+      const button = document.getElementById('compareAnswers');
+      button.disabled = true;
+      status.textContent = 'Comparing both answers…';
+      container.replaceChildren();
+      try {
+        const response = await fetch('/api/compare', {method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({repo:repo.repo_path, question, symbol,
+            top_k:Number(document.getElementById('ragTopK').value)})});
+        const data = await response.json();
+        if (repo !== REPO_DATA) return;
+        if (!response.ok) throw new Error(data.error);
+        status.textContent = [data.question, data.target, data.embedding_model, data.generation_model,
+          'top ' + data.top_k, 'snapshot ' + data.snapshot.slice(0,12)].join(' | ');
+        for (const [key, title] of [['global_dense','Global vector search'],['graph_hybrid','Graph-scoped hybrid']]) {
+          const arm = data.arms[key];
+          const panel = document.createElement('article');
+          panel.className = 'panel';
+          const heading = document.createElement('h4');
+          heading.textContent = title;
+          const timing = document.createElement('p');
+          timing.textContent = arm.status + ' | Retrieval ' + arm.retrieval_ms + ' ms | Generation ' + arm.generation_ms + ' ms';
+          const answer = document.createElement('pre');
+          answer.style.whiteSpace = 'pre-wrap';
+          answer.textContent = arm.error || arm.answer;
+          panel.append(heading, timing, answer);
+          for (const source of arm.sources) {
+            const details = document.createElement('details');
+            const summary = document.createElement('summary');
+            summary.textContent = '[' + source.id + '] ' + source.file + ':' + source.start + '-' + source.end;
+            const excerpt = document.createElement('pre');
+            excerpt.textContent = source.excerpt;
+            details.append(summary, excerpt);
+            panel.append(details);
+          }
+          container.append(panel);
+        }
+      } catch (err) { if (repo === REPO_DATA) status.textContent = err.message; }
+      finally { button.disabled = false; }
+    }
+
     async function runComparativeRag() {
       const query = document.getElementById('ragQueryInput').value.trim();
       const sym = document.getElementById('ragSymbolSelect').value;
@@ -2360,7 +2417,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
             </span>
             <span>&rarr;</span>
             <span class="funnel-step" style="border-color:var(--emerald); color:#6EE7B7;">
-              🛡️ Scoped Pool: <b>${d.scoped_chunk_count}</b> chunks (<b>${d.filtered_out_chunk_count}</b> noise chunks pruned, -${d.reduction_pct}%)
+              🛡️ Scoped Pool: <b>${d.scoped_chunk_count}</b> chunks (<b>${d.filtered_out_chunk_count}</b> chunks outside scope, -${d.reduction_pct}%)
             </span>
           </div>
           <div style="font-family:var(--font-mono); font-size:11.5px; color:var(--text-muted);">
@@ -2370,10 +2427,10 @@ INDEX_HTML = r"""<!DOCTYPE html>
 
         const fpBadge = document.getElementById('global-fp-badge');
         if (d.false_positive_count_in_global > 0) {
-          fpBadge.textContent = `❌ ${d.false_positive_count_in_global} Out-of-Scope False Positive(s) Detected!`;
+          fpBadge.textContent = `❌ ${d.false_positive_count_in_global} outside the graph scope`;
           fpBadge.style.background = 'rgba(239, 68, 68, 0.25)';
         } else {
-          fpBadge.textContent = `0 False Positives in Top-${d.top_k}`;
+          fpBadge.textContent = `All results in scope for top-${d.top_k}`;
         }
 
         const renderCard = (item, isScopedCol) => {
@@ -2499,7 +2556,7 @@ class CodeArchGuardHTTPHandler(BaseHTTPRequestHandler):
         self._send_bytes(json.dumps(payload, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8", status=status)
 
     def do_POST(self) -> None:
-        if self.path != "/api/ask":
+        if self.path not in {"/api/ask", "/api/compare"}:
             return self._send_json({"error": "Unknown endpoint"}, 404)
         if self.headers.get_content_type() != "application/json":
             return self._send_json({"error": "Expected JSON"}, 415)
@@ -2511,6 +2568,13 @@ class CodeArchGuardHTTPHandler(BaseHTTPRequestHandler):
             entry = ENGINE.get_active_entry()
             if body.get("repo") != entry.rel_or_display_path:
                 raise ValueError("Repository selection changed. Reload the repository.")
+            if self.path == "/api/compare":
+                from codearchguard.rag.comparison import compare_repository
+
+                top_k = body.get("top_k")
+                if type(top_k) is not int or not 1 <= top_k <= 10:
+                    raise ValueError("Choose a top-k between 1 and 10.")
+                return self._send_json(compare_repository(entry.repo_path, body["symbol"], body["question"], top_k))
             from codearchguard.rag.answer import ask_repository
 
             started = time.perf_counter()
