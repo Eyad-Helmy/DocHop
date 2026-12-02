@@ -102,24 +102,31 @@ def test_overlapping_scopes_reuse_only_matching_embedding_inputs(tmp_path, monke
     from codearchguard.rag.prepared import hydrate_scope_embeddings
 
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
-    embedder = SimpleNamespace(model_name="test", embed_documents=Mock(side_effect=lambda texts: [[0.5] for _ in texts]))
+    embedder = SimpleNamespace(model_name="test", model_revision="v1",
+                               embed_documents=Mock(side_effect=lambda texts: [[0.5] for _ in texts]))
     hydrate_scope_embeddings([TextNode(text="first")], embedder)
     nodes = [TextNode(text="first"), TextNode(text="second")]
     hydrate_scope_embeddings(nodes, embedder)
     assert embedder.embed_documents.call_count == 2
     assert embedder.embed_documents.call_args.args == (["second"],)
     assert all(node.embedding == [0.5] for node in nodes)
+    embedder.model_revision = "v2"
+    hydrate_scope_embeddings(nodes, embedder)
+    assert embedder.embed_documents.call_args.args == (["first", "second"],)
+    nodes[0].metadata["start_line"] = 2
+    hydrate_scope_embeddings(nodes, embedder)
+    assert embedder.embed_documents.call_args.args == (["start_line: 2\n\nfirst"],)
 
 @pytest.mark.parametrize("flags, expected", [([], {}), (["--top-k", "8"], {"similarity_top_k": 8})])
 def test_cli_passes_limit_to_retriever_only_when_given(tmp_path, monkeypatch, flags, expected):
-    from codearchguard.rag import answer, prepared
+    from codearchguard.rag import answer
 
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("GEMINI_API_KEY", "test")
     monkeypatch.setenv("CAG_LLM_MODEL", "gemini/test")
     monkeypatch.setattr(answer, "find_spec", lambda name: True)
-    graph = SimpleNamespace(nodes={"shop.price": None})
-    monkeypatch.setattr(prepared, "prepare_repository", lambda root: (graph, []))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "cache"))
+    (tmp_path / "shop.py").write_text("def price(): return 42")
     retrieve = Mock(return_value=SimpleNamespace(results=[]))
     monkeypatch.setitem(sys.modules, "codearchguard.rag.graph_scoped_retriever",
                         SimpleNamespace(retrieve_graph_scoped=retrieve))

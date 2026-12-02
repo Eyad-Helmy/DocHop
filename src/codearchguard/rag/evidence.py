@@ -1,17 +1,19 @@
 """Match retrieved evidence to the prepared graph and the current source files."""
 from codearchguard.rag.doc_graph import doc_chunk_node_id
-from codearchguard.rag.graph_scoped_retriever import _chunk_mentions_blast_symbol
 from codearchguard.rag.prepared import repository_fingerprint
 from codearchguard.analysis.extractor import _git_snapshot
+from codearchguard.analysis.source import physical_lines, read_source
 
 
 def check_snapshot(repo, graph):
-    if (repository_fingerprint(repo) != graph.content_fingerprint
+    if (repository_fingerprint(repo, graph.snapshot_options) != graph.content_fingerprint
             or _git_snapshot(repo)[0] != graph.commit_hash):
         raise ValueError("Repository changed during the question. Retry against the current checkout.")
 
 
 def verify_hits(repo, graph, chunks, result):
+    from codearchguard.rag.graph_scoped_retriever import _chunk_mentions_blast_symbol
+
     by_id = {chunk.id: chunk for chunk in chunks}
     scope = getattr(result, "blast_radius_symbols", None)
     verified = []
@@ -38,8 +40,8 @@ def verify_hits(repo, graph, chunks, result):
             continue
         if path not in files:
             try:
-                files[path] = path.read_text(encoding="utf-8").split("\n")
-            except (OSError, UnicodeError):
+                files[path] = physical_lines(read_source(path))
+            except (OSError, SyntaxError, UnicodeError):
                 continue
         lines = files[path]
         if not 1 <= chunk.start_line <= chunk.end_line <= len(lines):
@@ -47,7 +49,8 @@ def verify_hits(repo, graph, chunks, result):
         span = lines[chunk.start_line - 1:chunk.end_line]
         if chunk.source_type == "code":
             numbers = chunk.retained_lines
-            if not numbers or any(n < chunk.start_line or n > chunk.end_line for n in numbers):
+            if (not numbers or numbers[0] < chunk.start_line or numbers[-1] > chunk.end_line
+                    or any(b <= a for a, b in zip(numbers, numbers[1:]))):
                 continue
             if "\n".join(lines[n - 1] for n in numbers).strip() != chunk.text:
                 continue

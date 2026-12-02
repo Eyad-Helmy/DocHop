@@ -54,6 +54,18 @@ class Edge:
     line: int = 0
 
 
+@dataclass(frozen=True)
+class SnapshotOptions:
+    use_jedi: bool = True
+    source_roots: tuple[str, ...] | None = None
+    exclude_dirs: tuple[str, ...] = ()
+    max_chars: int = 1000
+
+    def __post_init__(self):
+        if self.max_chars < 1:
+            raise ValueError("max_chars must be greater than zero")
+
+
 @dataclass
 class CodeGraph:
     nodes: dict[str, Node] = field(default_factory=dict)
@@ -64,6 +76,8 @@ class CodeGraph:
 
     content_fingerprint: str = ""
     persisted_digest: str = ""
+    snapshot_options: SnapshotOptions = field(default_factory=SnapshotOptions)
+    skipped_files: dict[str, str] = field(default_factory=dict)
 
     def add_node(self, node: Node) -> None:
         self.nodes[node.id] = node

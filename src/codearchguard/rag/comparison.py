@@ -4,19 +4,21 @@ from time import perf_counter
 import os
 
 from dotenv import load_dotenv
+from codearchguard.models import SnapshotOptions
 
 from codearchguard.rag.answer import (
     ABSTENTION, EXCERPT_LIMIT, InvalidAnswerError, _saved_graph_query, configured_model, generate_answer,
 )
 from codearchguard.rag.evidence import check_snapshot, verify_hits
-from codearchguard.rag.graph_scoped_retriever import DEFAULT_TOP_K, dense_nodes, retrieve_global, retrieve_graph_scoped
+from codearchguard.rag.graph_scoped_retriever import DEFAULT_TOP_K, retrieve_global, retrieve_graph_scoped
 from codearchguard.rag.llama_embedder import LlamaBGEEmbedder
-from codearchguard.rag.prepared import hydrate_scope_embeddings, prepare_repository
+from codearchguard.rag.llama_vector_index import hydrate_chunks
+from codearchguard.rag.prepared import prepare_repository
 from codearchguard.rag.router import resolve_symbol
 
 
 def compare_repository(repo: Path, symbol: str, question: str, top_k: int = DEFAULT_TOP_K,
-                       *, embedder=None, retrieval_only=False):
+                       *, embedder=None, retrieval_only=False, snapshot_options=SnapshotOptions()):
     if not question.strip() or not symbol.strip() or not repo.is_dir():
         raise ValueError("Select an existing repository, a target symbol and a question.")
     if type(top_k) is not int or top_k < 1:
@@ -24,19 +26,16 @@ def compare_repository(repo: Path, symbol: str, question: str, top_k: int = DEFA
     load_dotenv(Path.cwd() / ".env", override=False)
     model = None if retrieval_only else configured_model()
     repo = repo.resolve()
-    graph, chunks = prepare_repository(repo)
+    graph, chunks = prepare_repository(repo, snapshot_options)
     target = resolve_symbol(symbol, graph)
     if embedder is None:
         embedder = LlamaBGEEmbedder()
     report = dict(question=question, target=target, snapshot=graph.content_fingerprint,
                   revision=graph.commit_hash, top_k=top_k, excerpt_chars=EXCERPT_LIMIT,
-                  embedding_model=embedder.model_name, generation_model=model, arms={})
+                  embedding_model=embedder.model_name, generation_model=model, arms={}, skipped_files=graph.skipped_files)
     # Warm both arms from the same corpus before timing either query.
     started = perf_counter()
-    nodes = dense_nodes(chunks)
-    hydrate_scope_embeddings(nodes, embedder)
-    for chunk, node in zip(chunks, nodes, strict=True):
-        chunk.embedding = node.embedding
+    hydrate_chunks(chunks, embedder)
     report["embedding_preparation_ms"] = round((perf_counter() - started) * 1000, 2)
     for name in ("global_dense", "graph_hybrid"):
         start = perf_counter()

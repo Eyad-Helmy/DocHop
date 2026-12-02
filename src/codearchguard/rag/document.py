@@ -32,3 +32,4 @@ class Chunk:
     context: str
     embedding: list[float] | None = None
     retained_lines: tuple[int, ...] = ()
+    embedding_key: str | None = None

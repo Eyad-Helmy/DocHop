@@ -1,9 +1,10 @@
 
-from codearchguard.rag.llama_embedder import LlamaBGEEmbedder
+from codearchguard.rag.llama_embedder import DEFAULT_REVISION, LlamaBGEEmbedder
 
 
 def test_llama_bge_embedder():
     embedder = LlamaBGEEmbedder()
+    assert embedder.model_revision == DEFAULT_REVISION
 
     documents = [
         "Flask is a Python web framework.",

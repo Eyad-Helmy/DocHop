@@ -3,9 +3,10 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from pathlib import Path
+import sys
 
 from codearchguard.analysis.extractor import _git_snapshot, extract_graph
-from codearchguard.models import CodeGraph, EdgeKind, Node, NodeRole
+from codearchguard.models import CodeGraph, EdgeKind, Node, NodeRole, SnapshotOptions
 
 
 def _add_common_repo_args(parser: argparse.ArgumentParser) -> None:
@@ -16,24 +17,20 @@ def _add_common_repo_args(parser: argparse.ArgumentParser) -> None:
         help="Source directory relative to the repository; repeat for multiple roots",
     )
     parser.add_argument("--no-docs", action="store_true", help="Skip DocChunk and DOCUMENTED_BY extraction")
+    parser.add_argument("--no-jedi", action="store_true", help="Use only AST name resolution")
     parser.add_argument("--neo4j-uri", help="Neo4j Bolt URI (e.g. bolt://localhost:7687)")
     parser.add_argument("--user", default="neo4j")
     parser.add_argument("--password", default="password")
 
 
-def _build_graph(repo: str, source_roots: list[str] | None, include_docs: bool) -> CodeGraph:
+def _build_graph(repo: str, source_roots: list[str] | None, include_docs: bool, use_jedi: bool) -> CodeGraph:
     repo_root = Path(repo).resolve()
-    graph = extract_graph(repo_root, source_roots=source_roots)
     if include_docs:
-        from codearchguard.rag.chunking import chunk_documents
-        from codearchguard.rag.code_ingestion import extract_code_documents
-        from codearchguard.rag.doc_graph import attach_doc_chunks
-        from codearchguard.rag.ingestion import extract_documents
+        from codearchguard.rag.pipeline import run_ingestion
 
-        documents = extract_code_documents(graph, repo_root) + extract_documents(graph, repo_root)
-        chunks = chunk_documents(documents)
-        attach_doc_chunks(graph, chunks)
-    return graph
+        roots = tuple(source_roots) if source_roots else None
+        return run_ingestion(repo_root, source_roots=roots, use_jedi=use_jedi).graph
+    return extract_graph(repo_root, source_roots=source_roots, use_jedi=use_jedi)
 
 
 def _snapshot_only_graph(repo: str) -> CodeGraph:
@@ -54,8 +51,10 @@ def _run_analyze(args: argparse.Namespace) -> None:
         from codearchguard.rag.prepared import repository_fingerprint
 
         root = Path(args.repo).resolve()
-        fingerprint = repository_fingerprint(root)
-    graph = _build_graph(args.repo, args.source_root, include_docs=not args.no_docs)
+        options = SnapshotOptions(use_jedi=not args.no_jedi,
+                                  source_roots=tuple(args.source_root) if args.source_root else None)
+        fingerprint = repository_fingerprint(root, options)
+    graph = _build_graph(args.repo, args.source_root, include_docs=not args.no_docs, use_jedi=not args.no_jedi)
     roles = Counter(role.value for node in graph.nodes.values() for role in node.roles)
     dynamic_count = sum(1 for node in graph.nodes.values() if node.has_dynamic_warning)
 
@@ -68,7 +67,7 @@ def _run_analyze(args: argparse.Namespace) -> None:
     if args.neo4j_uri:
         from codearchguard.graph.neo4j_store import Neo4jStore
 
-        if repository_fingerprint(root) != fingerprint or _git_snapshot(root)[0] != graph.commit_hash:
+        if repository_fingerprint(root, options) != fingerprint or _git_snapshot(root)[0] != graph.commit_hash:
             raise ValueError("Repository changed during analysis. Retry before publishing to Neo4j.")
         graph.content_fingerprint = fingerprint
         store = Neo4jStore(args.neo4j_uri, args.user, args.password)
@@ -124,7 +123,7 @@ def _run_impact(args: argparse.Namespace) -> None:
             store.close()
         backend = "Neo4j"
     else:
-        graph = _build_graph(args.repo, args.source_root, include_docs=not args.no_docs)
+        graph = _build_graph(args.repo, args.source_root, include_docs=not args.no_docs, use_jedi=not args.no_jedi)
         impacted, tests, docs = _impact_from_memory(
             graph, args.symbol, args.max_hops, include_containers
         )
@@ -176,6 +175,7 @@ def main(argv=None):
 
     ask_parser.add_argument("--neo4j-uri", help="Read the graph route or hybrid scope from this Neo4j store")
     ask_parser.add_argument("--show-route", action="store_true", help="Print the route and reason before execution")
+    ask_parser.add_argument("--no-jedi", action="store_true", help="Use only AST name resolution")
 
     args = parser.parse_args(argv)
     if args.cmd == "analyze":
@@ -189,8 +189,12 @@ def main(argv=None):
             def show_route(route):
                 print(f"Route: {route.name}. {route.reason}", flush=True)
 
-            print(ask_repository(args.repo, args.symbol, args.question, top_k=args.top_k,
-                                 on_route=show_route if args.show_route else None, neo4j_uri=args.neo4j_uri))
+            details = {}
+            print(ask_repository(args.repo, args.symbol, args.question, top_k=args.top_k, details=details,
+                                 on_route=show_route if args.show_route else None, neo4j_uri=args.neo4j_uri,
+                                 snapshot_options=SnapshotOptions(use_jedi=not args.no_jedi)))
+            for path, reason in details.get("skipped_files", {}).items():
+                print(f"Skipped {path}: {reason}", file=sys.stderr)
         except (ValueError, RuntimeError) as error:
             ask_parser.exit(1, f"cag ask: {error}\n")
 

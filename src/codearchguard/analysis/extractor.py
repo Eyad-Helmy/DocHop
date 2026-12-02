@@ -12,7 +12,8 @@ import subprocess
 from typing import Iterable
 import builtins
 
-from codearchguard.models import CodeGraph, Edge, EdgeKind, Node, NodeKind, NodeRole
+from codearchguard.analysis.source import physical_lines, read_source
+from codearchguard.models import CodeGraph, Edge, EdgeKind, Node, NodeKind, NodeRole, SnapshotOptions
 
 SKIP_DIRS = {".git", "__pycache__", ".venv", "venv", "node_modules", "build", "dist", ".tox"}
 _BUILTIN_NAMES = set(dir(builtins))
@@ -80,7 +81,7 @@ def _setup_py_source_roots(root: Path) -> list[str]:
     if not path.is_file():
         return []
     try:
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        tree = ast.parse(read_source(path), filename=str(path))
     except (OSError, UnicodeDecodeError, SyntaxError):
         return []
 
@@ -139,15 +140,17 @@ def module_name(root: Path, file: Path, source_roots: Iterable[Path] = ()) -> st
     return ".".join(parts)
 
 
-def iter_python_files(root: Path):
+def iter_python_files(root: Path, exclude_dirs=()):
+    excluded = SKIP_DIRS.union(exclude_dirs)
     for p in sorted(root.rglob("*.py")):
-        if not (set(p.relative_to(root).parts) & SKIP_DIRS):
+        if not excluded.intersection(p.relative_to(root).parts[:-1]):
             yield p
 
 
 class _FileInfo:
-    def __init__(self, mod: str, rel: str, path: Path, source: str, tree: ast.Module):
+    def __init__(self, mod: str, rel: str, path: Path, source: str, tree: ast.Module, jedi):
         self.mod, self.rel, self.path, self.source, self.tree = mod, rel, path, source, tree
+        self.jedi = jedi
         self.aliases: dict[str, str] = {}   # local name -> dotted target
 
 
@@ -272,32 +275,50 @@ def _docstring_location(owner, source_lines):
                 docstring_lines_aligned=aligned)
 
 
-def extract_graph(root: str | Path, source_roots: Iterable[str | Path] | None = None) -> CodeGraph:
+def jedi_resolver(enabled: bool):
+    if enabled:
+        try:
+            import jedi
+            return jedi
+        except ImportError:
+            pass
+    return None
+
+
+def extract_graph(root: str | Path, source_roots: Iterable[str | Path] | None = None,
+                  *, use_jedi: bool = True, exclude_dirs=(), parsed_files=None) -> CodeGraph:
     root = Path(root).resolve()
+    options = SnapshotOptions(use_jedi=use_jedi, exclude_dirs=tuple(exclude_dirs),
+                              source_roots=tuple(map(str, source_roots)) if source_roots is not None else None)
     # Decide import roots once, then reuse them for every scanned file.
-    resolved_source_roots = discover_source_roots(root, source_roots)
+    resolved_source_roots = discover_source_roots(root, options.source_roots)
     commit_hash, is_dirty = _git_snapshot(root)
     graph = CodeGraph(
         repository_root=str(root),
         commit_hash=commit_hash,
         is_dirty=is_dirty,
+        snapshot_options=options,
     )
     files: list[_FileInfo] = []
 
     # ---- Pass 1: definitions -------------------------------------------
-    for path in iter_python_files(root):
+    resolver = jedi_resolver(use_jedi)
+    for path in iter_python_files(root, options.exclude_dirs):
         try:
-            source = path.read_text(encoding="utf-8")
+            source = read_source(path)
             tree = ast.parse(source, filename=str(path))
-        except (SyntaxError, UnicodeDecodeError):
+        except (SyntaxError, UnicodeError, OSError) as error:
+            graph.skipped_files[path.relative_to(root).as_posix()] = str(error)
             continue
         mod, rel = module_name(root, path, resolved_source_roots), str(path.relative_to(root))
-        info = _FileInfo(mod, rel, path, source, tree)
-        source_lines = source.split("\n")
+        info = _FileInfo(mod, rel, path, source, tree, resolver)
+        source_lines = physical_lines(source)
+        if parsed_files is not None:
+            parsed_files[path] = (source_lines, tree)
         dynamic_aliases = _import_aliases(tree)
         files.append(info)
         graph.add_node(Node(mod, NodeKind.MODULE, mod.split(".")[-1] or mod, rel,
-                            1, len(source.splitlines()), ast.get_docstring(tree) or "",
+                            1, len(source_lines), ast.get_docstring(tree) or "",
                             _has_dynamic_construct(tree.body, dynamic_aliases), **_docstring_location(tree, source_lines)))
         if _is_test_file(rel):
             graph.add_role(mod, NodeRole.TEST)
@@ -397,7 +418,7 @@ def _lookup(graph, info, dotted: str, scope_cls: str | None, node: ast.AST | Non
         tgt = info.aliases[head]
         candidates.append(f"{tgt}.{rest}" if rest else tgt)
     resolved = next((c for c in candidates if c in graph.nodes), None)
-    if resolved or node is None:
+    if resolved or node is None or info.jedi is None:
         return resolved
 
     # Skip Jedi if `head` is a Python builtin or neither a local/alias/same-module name
@@ -409,9 +430,8 @@ def _lookup(graph, info, dotted: str, scope_cls: str | None, node: ast.AST | Non
 
     # Jedi can resolve calls that the lightweight AST/name rules cannot.
     try:
-        import jedi
         if getattr(info, "_jedi_script", None) is None:
-            info._jedi_script = jedi.Script(code=info.source, path=str(info.path))
+            info._jedi_script = info.jedi.Script(code=info.source, path=str(info.path))
         inferred = info._jedi_script.infer(
             line=node.end_lineno or node.lineno,
             column=node.end_col_offset if node.end_col_offset is not None else node.col_offset,

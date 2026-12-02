@@ -6,12 +6,13 @@ import re
 from typing import TYPE_CHECKING
 
 from llama_index.core import VectorStoreIndex
-from llama_index.core.schema import NodeWithScore, TextNode
+from llama_index.core.schema import NodeWithScore
 
 from codearchguard.models import CodeGraph, EdgeKind
 from codearchguard.rag.document import Chunk
 from codearchguard.rag.llama_bm25_retriever import build_bm25_retriever
 from codearchguard.rag.llama_embedder import LlamaBGEEmbedder
+from codearchguard.rag.llama_vector_index import dense_nodes
 from codearchguard.rag.llama_hybrid_retriever import build_hybrid_retriever
 
 if TYPE_CHECKING:
@@ -147,51 +148,15 @@ def filter_chunks_by_blast_radius(
     return blast_symbols, scoped_chunks
 
 
-def _hydrate_embeddings_from_index(
-    chunks: list[Chunk],
-    vector_index: VectorStoreIndex | None,
-) -> None:
-    """Copy cached vectors from an existing VectorStoreIndex onto Chunk.embedding."""
-    if vector_index is None:
-        return
-
-    store_data = getattr(vector_index.vector_store, "_data", None)
-    embedding_map = getattr(store_data, "embedding_dict", {}) if store_data else {}
-
-    for chunk in chunks:
-        if chunk.embedding is None and chunk.id in embedding_map:
-            chunk.embedding = embedding_map[chunk.id]
-
-
 DEFAULT_TOP_K = 5
 
 
-def dense_nodes(chunks):
-    return [
-        TextNode(
-            id_=chunk.id,
-            text=chunk.text,
-            embedding=chunk.embedding,
-            metadata={
-                "owner_symbol_id": chunk.owner_symbol_id,
-                "source_type": chunk.source_type,
-                "source_file": chunk.source_file,
-                "start_line": chunk.start_line,
-                "end_line": chunk.end_line,
-                "parent_document_id": chunk.parent_document_id,
-            },
-        )
-        for chunk in chunks
-    ]
-
-
-
 def _dense_retriever(chunks, embedder, top_k, cache_embeddings):
-    nodes = dense_nodes(chunks)
+    nodes = dense_nodes(chunks, embedder)
     if cache_embeddings:
         from codearchguard.rag.prepared import hydrate_scope_embeddings
 
-        hydrate_scope_embeddings(nodes, embedder)
+        hydrate_scope_embeddings([n for n in nodes if n.embedding is None], embedder)
 
     index = VectorStoreIndex(
         nodes=nodes,
@@ -238,8 +203,6 @@ def retrieve_graph_scoped(
     if not query.strip():
         raise ValueError("Query cannot be empty.")
 
-    _hydrate_embeddings_from_index(chunks, base_vector_index)
-
     blast_symbols, scoped_chunks = filter_chunks_by_blast_radius(
         chunks=chunks,
         graph=graph,
@@ -260,7 +223,8 @@ def retrieve_graph_scoped(
 
     effective_top_k = min(similarity_top_k, len(scoped_chunks))
 
-    scoped_vector_retriever = _dense_retriever(scoped_chunks, embedder, effective_top_k, cache_embeddings)
+    scoped_vector_retriever = _dense_retriever(scoped_chunks, embedder, effective_top_k,
+                                               cache_embeddings or base_vector_index is not None)
     scoped_bm25_retriever = build_bm25_retriever(
         chunks=scoped_chunks,
         similarity_top_k=effective_top_k,

@@ -6,6 +6,7 @@ from unittest.mock import Mock
 import pytest
 
 from codearchguard.rag import comparison
+from codearchguard.rag.llama_vector_index import dense_nodes
 from codearchguard.rag.answer import InvalidAnswerError
 from evaluation.run import evaluate_ask, evidence_scores, main
 
@@ -79,10 +80,10 @@ def test_matched_comparison(tmp_path, monkeypatch, retrieval_only):
     (tmp_path / "shop.py").write_text("def price(): return 42\n")
     model = SimpleNamespace(model_name="test")
     monkeypatch.setattr(comparison, "configured_model", lambda: "test-provider")
-    monkeypatch.setattr(comparison, "hydrate_scope_embeddings", lambda *_: None)
+    monkeypatch.setattr(comparison, "hydrate_chunks", lambda *_: None)
     selected = []
     def result(question, chunks):
-        node = comparison.dense_nodes(chunks)[0]
+        node = dense_nodes(chunks)[0]
         return SimpleNamespace(target_symbol=None, query=question, results=[SimpleNamespace(node=node)])
     def global_search(question, chunks, embedder, k):
         selected.append(("global", embedder, k, id(chunks)))

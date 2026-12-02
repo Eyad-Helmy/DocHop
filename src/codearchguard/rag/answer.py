@@ -10,6 +10,7 @@ from pathlib import Path
 from time import perf_counter
 from typing import TYPE_CHECKING, Callable
 
+from codearchguard.models import SnapshotOptions
 from codearchguard.rag.router import QueryRoute, plan_query, resolve_symbol
 
 if TYPE_CHECKING:
@@ -184,6 +185,7 @@ def ask_repository(
     details: dict | None = None,
     neo4j_uri: str | None = None,
     metrics: dict | None = None,
+    snapshot_options: SnapshotOptions = SnapshotOptions(),
 ) -> str:
     if not question.strip():
         raise ValueError("Enter a question.")
@@ -192,6 +194,7 @@ def ask_repository(
     if top_k is not None and top_k < 1:
         raise ValueError("--top-k must be positive.")
     from codearchguard.rag.prepared import prepare_repository
+    from codearchguard.rag.evidence import check_snapshot
 
     from dotenv import load_dotenv
 
@@ -208,9 +211,9 @@ def ask_repository(
         from codearchguard.models import EdgeKind
 
         with _measure(metrics, "preparation"):
-            graph, _ = prepare_repository(repo)
+            graph, _ = prepare_repository(repo, snapshot_options)
         if details is not None:
-            details.update(snapshot=graph.content_fingerprint, commit=graph.commit_hash)
+            details.update(snapshot=graph.content_fingerprint, commit=graph.commit_hash, skipped_files=graph.skipped_files)
         symbol = resolve_symbol(route.symbol, graph)
         if details is not None:
             details.update(target=symbol, dynamic_warning=graph.nodes[symbol].has_dynamic_warning)
@@ -226,6 +229,7 @@ def ask_repository(
                         dict(symbol=node.id, file=node.file, start=node.start_line, end=node.end_line)
                         for node in (graph.nodes[key] for key in sorted(impacted))
                     ]
+                check_snapshot(repo, graph)
                 return "\n".join(sorted(impacted))
             if neo4j_uri:
                 callers = _saved_graph_query(neo4j_uri, graph, symbol, "callers")
@@ -235,6 +239,7 @@ def ask_repository(
         if metrics is not None:
             metrics["evidence"] = [dict(symbol=src, file=graph.nodes[src].file, start=line, end=line)
                                    for src, line in callers]
+        check_snapshot(repo, graph)
         if not callers:
             if metrics is not None:
                 metrics["status"] = "no_callers"
@@ -247,14 +252,15 @@ def ask_repository(
         from codearchguard.rag.llama_embedder import LlamaBGEEmbedder
 
     with _measure(metrics, "preparation"):
-        graph, chunks = prepare_repository(repo)
+        graph, chunks = prepare_repository(repo, snapshot_options)
     options = {} if top_k is None else {"similarity_top_k": top_k}
     if details is not None:
-        details.update(snapshot=graph.content_fingerprint, commit=graph.commit_hash)
+        details.update(snapshot=graph.content_fingerprint, commit=graph.commit_hash, skipped_files=graph.skipped_files)
     if route.name == "vector":
         from codearchguard.rag.graph_scoped_retriever import retrieve_global
 
         if not chunks:
+            check_snapshot(repo, graph)
             return NO_EVIDENCE
         with _measure(metrics, "embedding_init"):
             embedder = LlamaBGEEmbedder()
@@ -275,11 +281,12 @@ def ask_repository(
                                            cache_embeddings=True, **options)
     if metrics is not None:
         metrics.update(retrieval_completed=True, embedding_model=embedder.model_name)
-    if not result.results:
-        return generate_answer(result, model)
-    from codearchguard.rag.evidence import check_snapshot, verify_hits
+    from codearchguard.rag.evidence import verify_hits
     from codearchguard.analysis.test_selection import pytest_instruction
 
+    if not result.results:
+        check_snapshot(repo, graph)
+        return generate_answer(result, model)
     result.results = verify_hits(repo, graph, chunks, result)
     check_snapshot(repo, graph)
     if not result.results:

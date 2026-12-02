@@ -73,29 +73,46 @@ def test_browser_question_uses_shared_router(tmp_path, monkeypatch):
     spec.loader.exec_module(ui)
     (tmp_path / "shop.py").write_text("def price(): return 1\ndef total(): return price()\n")
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "cache"))
-    entry = SimpleNamespace(repo_path=tmp_path, rel_or_display_path="shop")
-    monkeypatch.setattr(ui.ENGINE, "get_active_entry", lambda: entry)
+    from llama_index.core.embeddings import MockEmbedding
+    from codearchguard.models import SnapshotOptions
+    from codearchguard.rag import comparison
+
+    model = MockEmbedding(embed_dim=3)
+    embedder = SimpleNamespace(model=model, model_name="fixture", model_revision="1",
+                               embed_documents=model.get_text_embedding_batch)
+    ui.ENGINE.snapshot_options = SnapshotOptions(use_jedi=False)
+    monkeypatch.setattr(ui.ENGINE, "try_get_bge_embedder", lambda: embedder)
+    monkeypatch.setattr(comparison, "LlamaBGEEmbedder", lambda: embedder)
+    monkeypatch.setattr(comparison, "configured_model", lambda: "fixture")
+    monkeypatch.setattr(comparison, "generate_answer", Mock(return_value="fixture answer"))
+    entry = ui.ENGINE.load_repository(str(tmp_path))
     with ThreadingHTTPServer(("127.0.0.1", 0), ui.CodeArchGuardHTTPHandler) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
             url = f"http://127.0.0.1:{server.server_port}/api/ask"
-            body = json.dumps({"repo": "shop", "question": "Who calls price?"}).encode()
+            body = json.dumps({"repo": entry.rel_or_display_path, "question": "Who calls price?"}).encode()
             request = Request(url, data=body, headers={"Content-Type": "application/json"})
             with urlopen(request, timeout=15) as response:
                 result = json.load(response)
             assert result["route"] == "graph" and result["target"] == "shop.price"
-            assert result["snapshot"] and "shop.total (shop.py:2)" in result["answer"]
+            assert result["snapshot"] == entry.graph.content_fingerprint
+            assert "shop.total (shop.py:2)" in result["answer"]
 
-            from codearchguard.rag import comparison
-            compare = Mock(return_value={"arms": {"global_dense": {}, "graph_hybrid": {}}})
-            monkeypatch.setattr(comparison, "compare_repository", compare)
-            payload = {"repo": "shop", "question": "How?", "symbol": "price", "top_k": 4}
+            (tmp_path / "shop.py").write_text("def price(): return 2\ndef cart(): return price()\n")
+            with urlopen(request, timeout=15) as response:
+                updated = json.load(response)
+            assert updated["snapshot"] != result["snapshot"] and updated["answer"] == "shop.cart (shop.py:2)"
+            assert ui.ENGINE.get_active_entry().graph.content_fingerprint == updated["snapshot"]
+            assert "return 2" in ui.ENGINE.get_symbol_details("shop.price")["code_snippet"]
+            payload = {"repo": entry.rel_or_display_path, "question": "How?", "symbol": "price", "top_k": 4}
             request = Request(url.replace("/api/ask", "/api/compare"), data=json.dumps(payload).encode(),
                               headers={"Content-Type": "application/json"})
             with urlopen(request, timeout=15) as response:
-                assert set(json.load(response)["arms"]) == {"global_dense", "graph_hybrid"}
-            compare.assert_called_once_with(tmp_path, "price", "How?", 4)
+                report = json.load(response)
+            assert set(report["arms"]) == {"global_dense", "graph_hybrid"}
+            assert report["snapshot"] == updated["snapshot"] and report["top_k"] == 4
+            assert all("return 2" in str(arm["sources"]) for arm in report["arms"].values())
         finally:
             server.shutdown()
             thread.join()
@@ -133,3 +150,12 @@ def test_hybrid_answer_cites_adr_and_selects_only_relevant_test(tmp_path, monkey
                                      top_k=12, details=details)
     assert "adr.md:1-1" in response and "test_billing.py::test_total" in response
     assert "test_billing.py::test_other" not in response and details["route"] == "hybrid"
+
+    def edit_during_generation(**kwargs):
+        reply = completion(**kwargs)
+        (tmp_path / "adr.md").write_text("billing.checkout must finish within 50ms.")
+        return reply
+
+    monkeypatch.setitem(sys.modules, "litellm", SimpleNamespace(completion=edit_during_generation))
+    with pytest.raises(ValueError, match="Repository changed during the question"):
+        answer.ask_repository(tmp_path, "billing.price", "Which checkout constraint applies?", top_k=12)

@@ -33,33 +33,18 @@ _SRC_DIR = Path(__file__).resolve().parents[1]
 if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
-from codearchguard.analysis.extractor import extract_graph
-from codearchguard.models import CodeGraph, EdgeKind, NodeKind
-from codearchguard.rag.chunking import chunk_documents
-from codearchguard.rag.code_ingestion import extract_code_documents
+from codearchguard.analysis.source import read_source, physical_lines
+from codearchguard.models import CodeGraph, EdgeKind, NodeKind, SnapshotOptions
 from codearchguard.rag.document import Chunk
-from codearchguard.rag.doc_graph import attach_doc_chunks
 from codearchguard.rag.graph_scoped_retriever import (
     compute_graph_blast_radius,
     filter_chunks_by_blast_radius,
 )
-from codearchguard.rag.ingestion import extract_documents
-from codearchguard.rag.pipeline import RAGIngestionResult
+from codearchguard.rag.evidence import check_snapshot
+from codearchguard.rag.llama_vector_index import hydrate_chunks
+from codearchguard.rag.prepared import embedding_model_key, prepare_repository
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-
-def _fast_ingest_without_duplicate_ast(
-    repo_root: Path,
-    graph: CodeGraph,
-    max_chars: int = 1000,
-) -> RAGIngestionResult:
-    code_documents = extract_code_documents(graph, repo_root)
-    documentation_documents = extract_documents(graph, repo_root)
-    documents = code_documents + documentation_documents
-    chunks = chunk_documents(documents, max_chars=max_chars)
-    attach_doc_chunks(graph, chunks)
-    return RAGIngestionResult(graph=graph, documents=documents, chunks=chunks)
-
 
 _STOPWORDS = {
     "a", "an", "and", "are", "as", "at", "be", "by", "do", "does", "for",
@@ -211,7 +196,8 @@ class RepoCacheEntry:
     repo_path: Path
     rel_or_display_path: str
     graph: CodeGraph
-    ingestion: RAGIngestionResult
+    chunks: list[Chunk]
+    vector_model: str | None
     bm25: FastBM25Index
     chunk_id_to_idx: dict[str, int]
     has_dense_vectors: bool
@@ -226,13 +212,14 @@ class RepoCacheEntry:
 
 
 class DemoEngine:
-    def __init__(self):
+    def __init__(self, snapshot_options=SnapshotOptions()):
+        self.snapshot_options = snapshot_options
         self._lock = threading.RLock()
         self.repos: dict[str, RepoCacheEntry] = {}
         self.current_repo_key: str | None = None
         self._bge_embedder: Any = None
         self._bge_status: str = "standby"
-        self._query_vec_cache: dict[str, list[float]] = {}
+        self._query_vec_cache: dict[tuple[str, str], list[float]] = {}
 
     def try_get_bge_embedder(self):
         if self._bge_embedder is not None:
@@ -259,48 +246,6 @@ class DemoEngine:
 
         threading.Thread(target=_worker, daemon=True).start()
 
-    def _hydrate_from_storage_dirs(self, repo_path: Path, chunks: list[Chunk]) -> tuple[int, str]:
-        storage_root = PROJECT_ROOT / "storage"
-        if not storage_root.is_dir():
-            return 0, "none"
-
-        candidate_dirs = [
-            storage_root / f"idx_{repo_path.name}",
-            storage_root / "vector_index",
-            storage_root / "idx_sample_repo",
-            storage_root / "idx_flask",
-        ]
-        seen_dirs: set[Path] = set()
-        hydrated = 0
-        used_source = "none"
-
-        for d in candidate_dirs:
-            d_res = d.resolve()
-            if d_res in seen_dirs or not d_res.is_dir():
-                continue
-            seen_dirs.add(d_res)
-            vs_file = d_res / "default__vector_store.json"
-            if not vs_file.is_file():
-                continue
-            try:
-                raw = json.loads(vs_file.read_text(encoding="utf-8"))
-                emb_dict = raw.get("embedding_dict", {})
-                if not isinstance(emb_dict, dict) or not emb_dict:
-                    continue
-                matches = sum(1 for c in chunks if c.id in emb_dict)
-                if matches > 0:
-                    for c in chunks:
-                        if c.embedding is None and c.id in emb_dict:
-                            c.embedding = emb_dict[c.id]
-                            hydrated += 1
-                    used_source = f"Cached BGE-384 ({d.name})"
-                    if hydrated == len(chunks):
-                        break
-            except Exception:
-                continue
-
-        return hydrated, used_source
-
     def load_repository(self, repo_path_str: str, force_reload: bool = False) -> RepoCacheEntry:
         with self._lock:
             t0 = time.perf_counter()
@@ -315,59 +260,28 @@ class DemoEngine:
                 raise FileNotFoundError(f"Repository directory not found: {raw_str}")
 
             cache_key = str(candidate)
-            if not force_reload and cache_key in self.repos:
+            cached = self.repos.get(cache_key)
+            existing = (cached.graph, cached.chunks) if cached and not force_reload else None
+            graph, chunks = prepare_repository(candidate, self.snapshot_options, existing=existing)
+            embedder = self.try_get_bge_embedder()
+            model_key = embedding_model_key(embedder) if embedder else None
+            if (cached and graph is cached.graph and model_key == cached.vector_model
+                    and (embedder is None or (model_key and cached.has_dense_vectors))):
                 self.current_repo_key = cache_key
-                return self.repos[cache_key]
+                return cached
 
-            # Bypass slow Jedi fallback on bulk AST extraction (reduces Flask from 15s+ to 0.4s)
-            saved_jedi = sys.modules.get("jedi")
-            sys.modules["jedi"] = None  # type: ignore[assignment]
-            try:
-                graph = extract_graph(candidate)
-            finally:
-                if saved_jedi is not None:
-                    sys.modules["jedi"] = saved_jedi
-                else:
-                    sys.modules.pop("jedi", None)
+            has_dense = False
+            vector_source = "BM25"
+            if chunks and embedder is not None:
+                try:
+                    hydrate_chunks(chunks, embedder)
+                    has_dense = True
+                    vector_source = embedder.model_name
+                except (OSError, RuntimeError, ValueError):
+                    pass
 
-            ingestion = _fast_ingest_without_duplicate_ast(candidate, graph, max_chars=1000)
-            hydrated_count, vector_source = self._hydrate_from_storage_dirs(candidate, ingestion.chunks)
-
-            if hydrated_count < len(ingestion.chunks) and (PROJECT_ROOT / "storage" / f"idx_{candidate.name}").is_dir():
-                alt_ingestion = _fast_ingest_without_duplicate_ast(candidate, graph, max_chars=800)
-                alt_hydrated, alt_source = self._hydrate_from_storage_dirs(candidate, alt_ingestion.chunks)
-                if alt_hydrated > hydrated_count:
-                    ingestion = alt_ingestion
-                    hydrated_count = alt_hydrated
-                    vector_source = alt_source
-
-            if hydrated_count < len(ingestion.chunks):
-                embedder = self.try_get_bge_embedder()
-                if embedder is not None:
-                    try:
-                        missing = [c for c in ingestion.chunks if c.embedding is None]
-                        if missing:
-                            vecs = embedder.embed_documents([c.text for c in missing])
-                            for c, v in zip(missing, vecs):
-                                c.embedding = v
-                        from codearchguard.rag.llama_vector_index import load_or_build_vector_index
-                        persist_dir = PROJECT_ROOT / "storage" / f"idx_{candidate.name}"
-                        load_or_build_vector_index(
-                            chunks=ingestion.chunks,
-                            embedder=embedder,
-                            persist_dir=str(persist_dir),
-                        )
-                        hydrated_count = sum(1 for c in ingestion.chunks if c.embedding is not None)
-                        vector_source = f"Live BGE-384 ({persist_dir.name})"
-                    except Exception:
-                        pass
-
-            has_dense = hydrated_count > 0 and hydrated_count == len(ingestion.chunks)
-            if not has_dense and hydrated_count == 0:
-                vector_source = "Semantic Token-Vector + BM25 Hybrid RRF"
-
-            bm25 = FastBM25Index(ingestion.chunks)
-            chunk_id_to_idx = {c.id: idx for idx, c in enumerate(ingestion.chunks)}
+            bm25 = FastBM25Index(chunks)
+            chunk_id_to_idx = {c.id: idx for idx, c in enumerate(chunks)}
 
             parent_container: dict[str, str] = {}
             callers_map: dict[str, list[str]] = defaultdict(list)
@@ -398,7 +312,8 @@ class DemoEngine:
                 repo_path=candidate,
                 rel_or_display_path=rel_display,
                 graph=graph,
-                ingestion=ingestion,
+                chunks=chunks,
+                vector_model=model_key,
                 bm25=bm25,
                 chunk_id_to_idx=chunk_id_to_idx,
                 has_dense_vectors=has_dense,
@@ -419,14 +334,14 @@ class DemoEngine:
     def get_active_entry(self) -> RepoCacheEntry:
         with self._lock:
             if self.current_repo_key and self.current_repo_key in self.repos:
-                return self.repos[self.current_repo_key]
+                return self.load_repository(self.current_repo_key)
         return self.load_repository("tests/fixtures/sample_repo")
 
     def serialize_repo_overview(self, entry: RepoCacheEntry) -> dict[str, Any]:
         g = entry.graph
         nc = Counter(n.kind.value for n in g.nodes.values())
         ec = Counter(e.kind.value for e in g.edges)
-        cc = Counter(c.source_type for c in entry.ingestion.chunks)
+        cc = Counter(c.source_type for c in entry.chunks)
 
         degree: Counter[str] = Counter()
         for e in g.edges:
@@ -464,7 +379,7 @@ class DemoEngine:
                 "end_line": c.end_line,
                 "text": c.text,
             }
-            for c in entry.ingestion.chunks[:400]
+            for c in entry.chunks[:400]
         ]
 
         symbols = sorted(g.nodes.keys())
@@ -542,6 +457,8 @@ class DemoEngine:
             ]
 
         return {
+            "snapshot": g.content_fingerprint,
+            "skipped_files": g.skipped_files,
             "repo_label": entry.repo_label,
             "repo_path": entry.rel_or_display_path,
             "abs_path": str(entry.repo_path),
@@ -558,8 +475,8 @@ class DemoEngine:
                 "inherits": ec.get("INHERITS", 0),
                 "imports": ec.get("IMPORTS", 0),
                 "defines": ec.get("DEFINES", 0),
-                "total_documents": len(entry.ingestion.documents),
-                "total_chunks": len(entry.ingestion.chunks),
+                "total_documents": len({c.parent_document_id for c in entry.chunks}),
+                "total_chunks": len(entry.chunks),
                 "code_chunks": cc.get("code", 0),
                 "docstring_chunks": cc.get("docstring", 0),
                 "markdown_chunks": cc.get("markdown", 0),
@@ -581,7 +498,7 @@ class DemoEngine:
         code_snippet = ""
         if source_path.is_file() and node.start_line > 0:
             try:
-                lines = source_path.read_text(encoding="utf-8", errors="replace").splitlines()
+                lines = physical_lines(read_source(source_path))
                 start_idx = max(0, node.start_line - 1)
                 end_idx = min(len(lines), node.end_line if node.end_line >= node.start_line else start_idx + 40)
                 if node.kind == NodeKind.MODULE and (end_idx - start_idx) > 80:
@@ -593,6 +510,7 @@ class DemoEngine:
             except Exception:
                 code_snippet = "# Unable to read source file from disk."
 
+        check_snapshot(entry.repo_path, entry.graph)
         return {
             "id": node.id,
             "name": node.name,
@@ -695,7 +613,7 @@ class DemoEngine:
         ]
 
         _, scoped_chunks = filter_chunks_by_blast_radius(
-            chunks=entry.ingestion.chunks,
+            chunks=entry.chunks,
             graph=entry.graph,
             start_symbol=symbol_id,
             max_hops=actual_hops,
@@ -712,7 +630,7 @@ class DemoEngine:
             "isolated_count": len(isolated_symbols),
             "impact_pct": round((len(blast_set) / total_nodes) * 100.0, 1),
             "scoped_chunk_count": len(scoped_chunks),
-            "total_chunk_count": len(entry.ingestion.chunks),
+            "total_chunk_count": len(entry.chunks),
             "impacted_rows": impacted_rows,
             "isolated_preview": isolated_preview,
             "elapsed_ms": elapsed_ms,
@@ -720,28 +638,30 @@ class DemoEngine:
 
     def _get_query_vector(self, entry: RepoCacheEntry, query: str, query_tokens: list[str]) -> list[float] | None:
         cleaned = query.strip()
-        if cleaned in self._query_vec_cache:
-            return self._query_vec_cache[cleaned]
+        key = (entry.vector_model, cleaned)
+        if key in self._query_vec_cache:
+            return self._query_vec_cache[key]
 
         embedder = self.try_get_bge_embedder()
         if embedder is not None:
             try:
                 vec = embedder.embed_query(cleaned)
-                self._query_vec_cache[cleaned] = vec
+                if entry.vector_model:
+                    self._query_vec_cache[key] = vec
                 return vec
             except Exception:
                 pass
 
-        if not entry.has_dense_vectors or not entry.ingestion.chunks:
+        if not entry.has_dense_vectors or not entry.chunks:
             return None
 
-        dim = len(entry.ingestion.chunks[0].embedding or [])
+        dim = len(entry.chunks[0].embedding or [])
         if dim == 0:
             return None
 
         centroid = [0.0] * dim
         total_weight = 0.0
-        for idx, chunk in enumerate(entry.ingestion.chunks):
+        for idx, chunk in enumerate(entry.chunks):
             if not chunk.embedding:
                 continue
             freq = entry.bm25.doc_freqs[idx]
@@ -774,7 +694,7 @@ class DemoEngine:
         vec_scores: dict[int, float] = {}
         if query_vec is not None and entry.has_dense_vectors:
             for idx in allowed_indices:
-                emb = entry.ingestion.chunks[idx].embedding
+                emb = entry.chunks[idx].embedding
                 vec_scores[idx] = _cosine_similarity(query_vec, emb) if emb else 0.0
         else:
             for idx in allowed_indices:
@@ -796,7 +716,7 @@ class DemoEngine:
 
         results = []
         for rank, (_, rrf_score, idx, r_vec, r_bm25) in enumerate(fused_items[:top_k], start=1):
-            chunk = entry.ingestion.chunks[idx]
+            chunk = entry.chunks[idx]
             results.append({
                 "rank": rank,
                 "chunk_id": chunk.id,
@@ -822,7 +742,7 @@ class DemoEngine:
 
         actual_hops = None if max_hops <= 0 else max_hops
         blast_symbols, scoped_chunks = filter_chunks_by_blast_radius(
-            chunks=entry.ingestion.chunks,
+            chunks=entry.chunks,
             graph=entry.graph,
             start_symbol=target_symbol,
             max_hops=actual_hops,
@@ -831,7 +751,7 @@ class DemoEngine:
         query_tokens = _tokenize(query)
         query_vec = self._get_query_vector(entry, query, query_tokens)
 
-        all_indices = list(range(len(entry.ingestion.chunks)))
+        all_indices = list(range(len(entry.chunks)))
         scoped_indices = [entry.chunk_id_to_idx[c.id] for c in scoped_chunks if c.id in entry.chunk_id_to_idx]
 
         global_results = self._run_hybrid_rrf_over_indices(entry, query_tokens, query_vec, all_indices, top_k)
@@ -872,7 +792,7 @@ class DemoEngine:
             item["scope_reason"] = reason
 
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
-        total_chunks = len(entry.ingestion.chunks)
+        total_chunks = len(entry.chunks)
         filtered_out = total_chunks - len(scoped_chunks)
 
         return {
@@ -1651,7 +1571,10 @@ INDEX_HTML = r"""<!DOCTYPE html>
     function updateKpiStrip(data) {
       const c = data.counts;
       document.getElementById('kpi-repo-name').textContent = data.repo_label;
-      document.getElementById('kpi-repo-path').textContent = data.repo_path;
+        const pathLabel = document.getElementById('kpi-repo-path');
+        const skipped = Object.entries(data.skipped_files);
+        pathLabel.textContent = skipped.length ? data.repo_path + ' · Skipped files: ' + skipped.length : data.repo_path;
+        pathLabel.title = skipped.map(([file, reason]) => file + ': ' + reason).join('\n');
       document.getElementById('kpi-nodes').textContent = c.total_nodes;
       document.getElementById('kpi-nodes-sub').textContent =
         `${c.modules} Mod · ${c.classes} Cls · ${c.functions} Func`;
@@ -2312,6 +2235,14 @@ INDEX_HTML = r"""<!DOCTYPE html>
       runComparativeRag();
     }
 
+    async function showAnswerSnapshot(repo, snapshot) {
+      if (repo.snapshot === snapshot) return true;
+      await fetchAndLoadRepo(repo.repo_path);
+      if (REPO_DATA.repo_path !== repo.repo_path) return false;
+      if (REPO_DATA.snapshot !== snapshot) throw new Error('Repository changed. Run the question again.');
+      return true;
+    }
+
     async function askRepository() {
       const question = document.getElementById('askQuestion').value.trim();
       if (!question || !REPO_DATA) return;
@@ -2330,6 +2261,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
         const data = await response.json();
         if (repo !== REPO_DATA) return;
         if (!response.ok) throw new Error(data.error);
+        if (!await showAnswerSnapshot(repo, data.snapshot)) return;
         output.textContent = [data.route + ' — ' + data.reason, data.graph_backend, data.target,
           'Snapshot ' + (data.snapshot || 'unavailable') + ' | ' + data.elapsed_ms + ' ms',
           data.dynamic_warning ? 'Static analysis detected dynamic behavior in this symbol.' : '',
@@ -2343,7 +2275,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
           block.append(label, excerpt);
           sources.append(block);
         }
-      } catch (e) { if (repo === REPO_DATA) output.textContent = e.message; }
+      } catch (e) { if (repo.repo_path === REPO_DATA.repo_path) output.textContent = e.message; }
       finally { button.disabled = false; }
     }
 
@@ -2366,6 +2298,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
         const data = await response.json();
         if (repo !== REPO_DATA) return;
         if (!response.ok) throw new Error(data.error);
+        if (!await showAnswerSnapshot(repo, data.snapshot)) return;
         status.textContent = [data.question, data.target, data.embedding_model, data.generation_model,
           'top ' + data.top_k, 'snapshot ' + data.snapshot.slice(0,12)].join(' | ');
         for (const [key, title] of [['global_dense','Global vector search'],['graph_hybrid','Graph-scoped hybrid']]) {
@@ -2391,7 +2324,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
           }
           container.append(panel);
         }
-      } catch (err) { if (repo === REPO_DATA) status.textContent = err.message; }
+      } catch (err) { if (repo.repo_path === REPO_DATA.repo_path) status.textContent = err.message; }
       finally { button.disabled = false; }
     }
 
@@ -2574,13 +2507,14 @@ class CodeArchGuardHTTPHandler(BaseHTTPRequestHandler):
                 top_k = body.get("top_k")
                 if type(top_k) is not int or not 1 <= top_k <= 10:
                     raise ValueError("Choose a top-k between 1 and 10.")
-                return self._send_json(compare_repository(entry.repo_path, body["symbol"], body["question"], top_k))
+                return self._send_json(compare_repository(entry.repo_path, body["symbol"], body["question"], top_k,
+                                                          snapshot_options=ENGINE.snapshot_options))
             from codearchguard.rag.answer import ask_repository
 
             started = time.perf_counter()
             result = {}
             result["answer"] = ask_repository(entry.repo_path, body.get("symbol") or None,
-                                              body["question"], details=result)
+                                              body["question"], details=result, snapshot_options=ENGINE.snapshot_options)
             result["elapsed_ms"] = round((time.perf_counter() - started) * 1000)
             self._send_json(result)
         except (ValueError, KeyError, TypeError, AttributeError, RuntimeError) as exc:
@@ -2689,4 +2623,9 @@ def main(port: int = 7860, share: bool = False, open_browser: bool = True) -> No
 
 
 if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Explore a repository and ask questions about its code.")
+    parser.add_argument("--no-jedi", action="store_true", help="Use only AST name resolution")
+    ENGINE.snapshot_options = SnapshotOptions(use_jedi=not parser.parse_args().no_jedi)
     main()
