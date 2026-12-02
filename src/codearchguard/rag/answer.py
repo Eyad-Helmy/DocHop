@@ -3,8 +3,11 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Mapping
+from contextlib import contextmanager
 from importlib.util import find_spec
 from pathlib import Path
+from time import perf_counter
 from typing import TYPE_CHECKING, Callable
 
 from codearchguard.rag.router import QueryRoute, plan_query, resolve_symbol
@@ -14,6 +17,7 @@ if TYPE_CHECKING:
 
 
 ABSTENTION = "Insufficient repository evidence."
+NO_EVIDENCE = "No repository evidence was found for this question."
 
 
 EXCERPT_LIMIT = 2500
@@ -64,13 +68,43 @@ def _render_claims(answer: str, evidence_ids: set[str], excerpts: dict[str, str]
     return "\n".join(lines) if lines else ABSTENTION
 
 
-def generate_answer(result: GraphScopedRetrievalResult | GlobalRetrievalResult, model: str,
-                    *, claims_out: list | None = None) -> str:
-    if not result.results:
-        return "No repository evidence was found for this question."
+@contextmanager
+def _measure(metrics: dict | None, stage: str):
+    if metrics is None:
+        yield
+        return
+    started = perf_counter()
+    try:
+        yield
+    finally:
+        metrics.setdefault("timings_ms", {})[stage] = round((perf_counter() - started) * 1000, 2)
 
-    from litellm import completion
-    from openai import APIError
+
+def _provider_usage(response) -> dict:
+    def field(obj, name):
+        return obj.get(name) if isinstance(obj, Mapping) else getattr(obj, name, None)
+
+    usage = field(response, "usage")
+    prompt_details = field(usage, "prompt_tokens_details")
+    return {
+        "input_tokens": field(usage, "prompt_tokens"),
+        "output_tokens": field(usage, "completion_tokens"),
+        "cached_input_tokens": field(prompt_details, "cached_tokens"),
+        "billed_tokens": field(usage, "billed_tokens"),
+        "billed_input_tokens": field(usage, "billed_input_tokens"),
+        "billed_output_tokens": field(usage, "billed_output_tokens"),
+        "reported_cost": field(usage, "cost"),
+    }
+
+
+def generate_answer(result: GraphScopedRetrievalResult | GlobalRetrievalResult, model: str,
+                    *, claims_out: list | None = None, metrics: dict | None = None) -> str:
+    if not result.results:
+        return NO_EVIDENCE
+
+    with _measure(metrics, "provider_import"):
+        from litellm import completion
+        from openai import APIError
 
     excerpts = []
     locations = []
@@ -95,10 +129,21 @@ def generate_answer(result: GraphScopedRetrievalResult | GlobalRetrievalResult, 
         {"role": "user", "content": json.dumps(prompt, ensure_ascii=False)},
     ]
     sources = "\n".join(locations)
+    call = None
+    num_retries = 0
+    if metrics is not None:
+        call = dict(model=model, status="error", retries_configured=num_retries,
+                    reported_model=None, usage=None)
+        metrics.setdefault("provider_calls", []).append(call)
     try:
-        response = completion(model=model, messages=messages, response_format={"type": "json_object"}, timeout=45, num_retries=0)
+        with _measure(metrics, "provider_request"):
+            response = completion(model=model, messages=messages, response_format={"type": "json_object"},
+                                  timeout=45, num_retries=num_retries)
     except APIError as error:
         raise RuntimeError(f"{model} request failed ({type(error).__name__}).\nRetrieved sources:\n{sources}") from None
+    if call is not None:
+        call.update(status="response", reported_model=getattr(response, "model", None),
+                    usage=_provider_usage(response))
     answer = response.choices[0].message.content if response.choices else None
     if not isinstance(answer, str) or not answer.strip():
         raise RuntimeError(f"{model} returned no answer text.\nRetrieved sources:\n{sources}")
@@ -138,6 +183,7 @@ def ask_repository(
     on_route: Callable[[QueryRoute], None] | None = None,
     details: dict | None = None,
     neo4j_uri: str | None = None,
+    metrics: dict | None = None,
 ) -> str:
     if not question.strip():
         raise ValueError("Enter a question.")
@@ -154,56 +200,81 @@ def ask_repository(
     repo = repo.resolve()
     route = plan_query(symbol, question)
     if details is not None:
-        details.update(route=route.name, reason=route.reason, sources=[],
+        details.update(route=route.name, reason=route.reason, sources=[], target=None,
                        graph_backend=("Neo4j" if neo4j_uri else "local") if route.name != "vector" else None)
     if on_route is not None:
         on_route(route)
     if route.name == "graph":
         from codearchguard.models import EdgeKind
 
-        graph, _ = prepare_repository(repo)
+        with _measure(metrics, "preparation"):
+            graph, _ = prepare_repository(repo)
+        if details is not None:
+            details.update(snapshot=graph.content_fingerprint, commit=graph.commit_hash)
         symbol = resolve_symbol(route.symbol, graph)
         if details is not None:
-            details.update(target=symbol, snapshot=graph.content_fingerprint, commit=graph.commit_hash,
-                           dynamic_warning=graph.nodes[symbol].has_dynamic_warning)
-        if route.operation == "impact":
+            details.update(target=symbol, dynamic_warning=graph.nodes[symbol].has_dynamic_warning)
+        with _measure(metrics, "graph_lookup"):
+            if route.operation == "impact":
+                if neo4j_uri:
+                    impacted = _saved_graph_query(neo4j_uri, graph, symbol, "impact")
+                else:
+                    from codearchguard.rag.graph_scoped_retriever import compute_graph_blast_radius
+                    impacted = compute_graph_blast_radius(graph, symbol)
+                if metrics is not None:
+                    metrics["evidence"] = [
+                        dict(symbol=node.id, file=node.file, start=node.start_line, end=node.end_line)
+                        for node in (graph.nodes[key] for key in sorted(impacted))
+                    ]
+                return "\n".join(sorted(impacted))
             if neo4j_uri:
-                impacted = _saved_graph_query(neo4j_uri, graph, symbol, "impact")
+                callers = _saved_graph_query(neo4j_uri, graph, symbol, "callers")
             else:
-                from codearchguard.rag.graph_scoped_retriever import compute_graph_blast_radius
-                impacted = compute_graph_blast_radius(graph, symbol)
-            return "\n".join(sorted(impacted))
-        if neo4j_uri:
-            callers = _saved_graph_query(neo4j_uri, graph, symbol, "callers")
-        else:
-            callers = sorted({(edge.src, edge.line) for edge in graph.edges
-                              if edge.kind == EdgeKind.CALLS and edge.dst == symbol})
+                callers = sorted({(edge.src, edge.line) for edge in graph.edges
+                                  if edge.kind == EdgeKind.CALLS and edge.dst == symbol})
+        if metrics is not None:
+            metrics["evidence"] = [dict(symbol=src, file=graph.nodes[src].file, start=line, end=line)
+                                   for src, line in callers]
         if not callers:
+            if metrics is not None:
+                metrics["status"] = "no_callers"
             return f"No direct callers of {symbol} were found by static analysis."
         return "\n".join(f"{src} ({graph.nodes[src].file}:{line})" for src, line in callers)
 
     model = configured_model()
 
-    from codearchguard.rag.llama_embedder import LlamaBGEEmbedder
+    with _measure(metrics, "embedding_import"):
+        from codearchguard.rag.llama_embedder import LlamaBGEEmbedder
 
-    graph, chunks = prepare_repository(repo)
+    with _measure(metrics, "preparation"):
+        graph, chunks = prepare_repository(repo)
     options = {} if top_k is None else {"similarity_top_k": top_k}
     if details is not None:
-        details.update(snapshot=graph.content_fingerprint, commit=graph.commit_hash, target=route.symbol)
+        details.update(snapshot=graph.content_fingerprint, commit=graph.commit_hash)
     if route.name == "vector":
         from codearchguard.rag.graph_scoped_retriever import retrieve_global
 
         if not chunks:
-            return "No repository evidence was found for this question."
-        result = retrieve_global(question, chunks, LlamaBGEEmbedder(), **options)
+            return NO_EVIDENCE
+        with _measure(metrics, "embedding_init"):
+            embedder = LlamaBGEEmbedder()
+        with _measure(metrics, "retrieval"):
+            result = retrieve_global(question, chunks, embedder, **options)
     else:
         from codearchguard.rag.graph_scoped_retriever import retrieve_graph_scoped
 
         symbol = resolve_symbol(route.symbol, graph)
+        if details is not None:
+            details["target"] = symbol
         if neo4j_uri:
             options["scope"] = _saved_graph_query(neo4j_uri, graph, symbol, "impact")
-        result = retrieve_graph_scoped(question, symbol, graph, chunks, LlamaBGEEmbedder(),
-                                       cache_embeddings=True, **options)
+        with _measure(metrics, "embedding_init"):
+            embedder = LlamaBGEEmbedder()
+        with _measure(metrics, "retrieval"):
+            result = retrieve_graph_scoped(question, symbol, graph, chunks, embedder,
+                                           cache_embeddings=True, **options)
+    if metrics is not None:
+        metrics.update(retrieval_completed=True, embedding_model=embedder.model_name)
     if not result.results:
         return generate_answer(result, model)
     from codearchguard.rag.evidence import check_snapshot, verify_hits
@@ -213,18 +284,25 @@ def ask_repository(
     check_snapshot(repo, graph)
     if not result.results:
         return ABSTENTION
-    response = generate_answer(result, model)
-    check_snapshot(repo, graph)
-    if details is not None:
-        details.update(target=symbol, dynamic_warning=any(
-            graph.nodes[n].has_dynamic_warning for n in getattr(result, "blast_radius_symbols", ())
-        ))
-        details["sources"] = [
+    sources = []
+    if details is not None or metrics is not None:
+        sources = [
             {"id": f"E{i}", "file": hit.node.metadata["source_file"],
              "start": hit.node.metadata["start_line"], "end": hit.node.metadata["end_line"],
              "excerpt": hit.node.text[:EXCERPT_LIMIT]}
             for i, hit in enumerate(result.results, 1)
         ]
+    if metrics is not None:
+        metrics["evidence"] = sources
+    with _measure(metrics, "generation"):
+        response = (generate_answer(result, model) if metrics is None else
+                    generate_answer(result, model, metrics=metrics))
+    check_snapshot(repo, graph)
+    if details is not None:
+        details.update(target=symbol, dynamic_warning=any(
+            graph.nodes[n].has_dynamic_warning for n in getattr(result, "blast_radius_symbols", ())
+        ))
+        details["sources"] = sources
     if route.name == "hybrid":
         response += "\n\n" + pytest_instruction(graph, result.blast_radius_symbols)
     return response

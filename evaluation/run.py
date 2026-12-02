@@ -1,12 +1,18 @@
-"""Run the labeled Phase 3 comparison on the controlled fixture and pinned Flask."""
+"""Measure Phase 3 question-only Ask or compare retrieval with a supplied symbol."""
 import argparse
 import json
-from pathlib import Path
+import os
+import platform
 import subprocess
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import perf_counter
+from unittest.mock import patch
 
 from codearchguard.analysis.test_selection import targeted_tests
 from codearchguard.models import EdgeKind
-from codearchguard.rag.answer import EXCERPT_LIMIT
+from codearchguard.rag.answer import ABSTENTION, EXCERPT_LIMIT, NO_EVIDENCE, InvalidAnswerError, ask_repository
 from codearchguard.rag.prepared import prepare_repository
 from codearchguard.rag.router import plan_query
 
@@ -95,23 +101,145 @@ def evaluate(flask, cases, top_k, embedder, retrieval_only):
     return {"summary": summary, "cases": results}
 
 
-def main():
+def ask_workload(suite, labeled):
+    workload = json.loads((ROOT / "ask_cases.json").read_text(encoding="utf-8"))
+    if suite == "held-out":
+        return workload["held_out"]
+    if suite == "sample":
+        return workload["sample"]
+    return workload["sample"] + labeled
+
+
+def _elapsed_ms(start):
+    return round((perf_counter() - start) * 1000, 2)
+
+
+def _error(exc):
+    return {"type": type(exc).__name__, "message": str(exc)}
+
+
+def evaluate_ask(flask, cases, top_k=None, *, live=False):
+    repos = {"sample": ROOT.parent / "tests/fixtures/sample_repo", "fixture": ROOT / "fixture", "flask": flask}
+    report = {
+        "schema_version": 1,
+        "arm": "ask_repository",
+        "provider_mode": "live" if live else "no_credentials",
+        "top_k": top_k,
+        "runtime": {"python": platform.python_version(), "platform": platform.system()},
+        "repositories": {},
+        "cases": [],
+    }
+    # Isolate the on-disk graph and vector cache without substituting the router,
+    # model configuration checks, retrieval, or answer service.
+    environment = {"CAG_NEO4J_URI": ""}
+    if not live:
+        environment.update(CAG_LLM_MODEL="gemini/gemini-flash-latest", GEMINI_API_KEY="", OPENROUTER_API_KEY="")
+    with TemporaryDirectory(prefix="dochop-evaluation-") as cache, patch.dict(os.environ, LOCALAPPDATA=cache, **environment):
+        started = perf_counter()
+        subprocess.run([sys.executable, "-c", "from codearchguard.rag.answer import ask_repository"], check=True)
+        report["fresh_ask_import_process_ms"] = _elapsed_ms(started)
+
+        for name in dict.fromkeys(case["repo"] for case in cases):
+            metadata = {"snapshot": None, "revision": None, "chunks": None, "error": None}
+            started = perf_counter()
+            try:
+                graph, chunks = prepare_repository(repos[name])
+            except Exception as exc:
+                metadata["error"] = _error(exc)
+            else:
+                metadata.update(snapshot=graph.content_fingerprint, revision=graph.commit_hash, chunks=len(chunks))
+            metadata["cold_index_ms"] = _elapsed_ms(started)
+            report["repositories"][name] = metadata
+
+        warmed_retrieval = set()
+        for case in cases:
+            name = case["repo"]
+            details, metrics = {}, {}
+            answer, error = None, None
+            started = perf_counter()
+            try:
+                answer = ask_repository(repos[name], None, case["question"], top_k=top_k,
+                                        details=details, metrics=metrics)
+            except Exception as exc:
+                status = "invalid_answer" if isinstance(exc, InvalidAnswerError) else "error"
+                error = _error(exc)
+            else:
+                status = metrics.get("status", {ABSTENTION: "abstained", NO_EVIDENCE: "no_evidence"}.get(
+                    answer.partition("\n")[0], "answered"))
+            total_ms = _elapsed_ms(started)
+            timings = metrics.get("timings_ms", {})
+            calls = metrics.get("provider_calls", [])
+            snapshot = details.get("snapshot")
+            retrieval_key = (name, snapshot, metrics.get("embedding_model"))
+            warm_retrieval_ms = timings.get("retrieval") if retrieval_key in warmed_retrieval else None
+            if metrics.get("retrieval_completed"):
+                warmed_retrieval.add(retrieval_key)
+            expected = case["expected"] if "expected" in case else {
+                key: case[key] for key in ("symbol", "gold", "expect_abstention", "caller", "test") if key in case
+            }
+            report["cases"].append({
+                "case": case["id"],
+                "repository": name,
+                "question": case["question"],
+                "selected_symbol": None,
+                "route": details.get("route"),
+                "route_reason": details.get("reason"),
+                "resolved_symbol": details.get("target"),
+                "snapshot": snapshot,
+                "revision": details.get("commit"),
+                "status": status,
+                "answer": answer,
+                "error": error,
+                "evidence": metrics.get("evidence", []),
+                "elapsed_ms": total_ms,
+                "timings_ms": timings,
+                "warm_retrieval_ms": warm_retrieval_ms,
+                "embedding_model": metrics.get("embedding_model"),
+                "provider_call_count": len(calls),
+                "provider_calls": calls,
+                "expected": expected,
+            })
+    return report
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--flask", type=Path, default=ROOT.parent / "tests/fixtures/flask")
     parser.add_argument("--top-k", type=int, help="Defaults to the retriever setting")
     parser.add_argument("--retrieval-only", action="store_true")
     parser.add_argument("--check-labels", action="store_true", help="Check ground truth without loading a model")
+    parser.add_argument("--ask", action="store_true", help="Run real Ask questions without selecting a symbol")
+    parser.add_argument("--ask-suite", choices=("baseline", "sample", "held-out"),
+                        help="Choose the question-only workload (defaults to baseline)")
+    parser.add_argument("--ask-live", action="store_true", help="Allow Ask to contact the configured provider")
     parser.add_argument("--output", type=Path, required=True)
-    args = parser.parse_args()
-    validate_flask(args.flask)
-    cases = json.loads((ROOT / "cases.json").read_text())
-    report = {"label_checks": check_labels(args.flask, cases)}
-    if not args.check_labels:
-        from codearchguard.rag.llama_embedder import LlamaBGEEmbedder
+    args = parser.parse_args(argv)
+    if (args.ask_live or args.ask_suite) and not args.ask:
+        parser.error("--ask-live and --ask-suite require --ask")
+    cases = json.loads((ROOT / "cases.json").read_text(encoding="utf-8"))
+    if args.ask:
+        if args.retrieval_only or args.check_labels:
+            parser.error("--ask cannot be combined with --check-labels or --retrieval-only")
+        if args.top_k is not None and args.top_k < 1:
+            parser.error("--top-k must be positive")
+        suite = args.ask_suite or "baseline"
+        questions = ask_workload(suite, cases)
+        if any(case["repo"] == "flask" for case in questions):
+            validate_flask(args.flask)
+        report = evaluate_ask(args.flask, questions, args.top_k, live=args.ask_live)
+        report["suite"] = suite
+        summary = [{key: case[key] for key in ("case", "route", "status", "provider_call_count")}
+                   for case in report["cases"]]
+    else:
+        validate_flask(args.flask)
+        report = {"label_checks": check_labels(args.flask, cases)}
+        if not args.check_labels:
+            from codearchguard.rag.llama_embedder import LlamaBGEEmbedder
 
-        report.update(evaluate(args.flask, cases, args.top_k, LlamaBGEEmbedder(), args.retrieval_only))
+            report.update(evaluate(args.flask, cases, args.top_k, LlamaBGEEmbedder(), args.retrieval_only))
+        summary = report.get("summary", report["label_checks"])
     args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(json.dumps(report.get("summary", report["label_checks"]), indent=2))
+    print(json.dumps(summary, indent=2))
 
 
 if __name__ == "__main__":

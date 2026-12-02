@@ -1,0 +1,125 @@
+{
+  "sample": [
+    {
+      "id": "sample-who-calls-discounted-item",
+      "repo": "sample",
+      "question": "Who calls DiscountedItem?",
+      "expected": {
+        "symbol": "shop.models.DiscountedItem",
+        "answer": "shop.billing.make_item constructs DiscountedItem at shop/billing.py:5.",
+        "spans": [["shop/billing.py", 4, 5]]
+      }
+    },
+    {
+      "id": "sample-callers-of-discounted-item",
+      "repo": "sample",
+      "question": "Callers of DiscountedItem",
+      "expected": {
+        "symbol": "shop.models.DiscountedItem",
+        "answer": "shop.billing.make_item constructs DiscountedItem at shop/billing.py:5.",
+        "spans": [["shop/billing.py", 4, 5]]
+      }
+    },
+    {
+      "id": "sample-how-checkout-works",
+      "repo": "sample",
+      "question": "How does checkout work?",
+      "expected": {
+        "symbol": "shop.billing.checkout",
+        "answer": "checkout calls make_item to construct a DiscountedItem, then returns the same object through helper.",
+        "spans": [["shop/billing.py", 4, 12]]
+      }
+    },
+    {
+      "id": "sample-discount-change",
+      "repo": "sample",
+      "question": "What breaks if I change the discount?",
+      "expected": {
+        "symbol": "shop.models.DiscountedItem.total",
+        "answer": "Changing the multiplier changes the value returned by DiscountedItem.total. No code in the sample calls total, and checkout returns the item without calculating total.",
+        "spans": [["shop/models.py", 5, 7], ["shop/billing.py", 4, 12]]
+      }
+    }
+  ],
+  "held_out": [
+    {
+      "id": "holdout-discounted-item-instantiation",
+      "repo": "sample",
+      "question": "Where do we instantiate shop.models.DiscountedItem?",
+      "expected": {
+        "operation": "callers",
+        "symbol": "shop.models.DiscountedItem",
+        "answer": "shop.billing.make_item constructs the item on line 5.",
+        "facts": ["shop.billing.make_item is the direct caller", "shop/billing.py:5 contains the constructor call"],
+        "spans": [["shop/billing.py", 4, 5]],
+        "test_selectors": []
+      }
+    },
+    {
+      "id": "holdout-checkout-return-value",
+      "repo": "sample",
+      "question": "What does checkout hand back, and what code creates it?",
+      "expected": {
+        "operation": "explain",
+        "symbol": "shop.billing.checkout",
+        "answer": "make_item constructs a DiscountedItem that helper returns unchanged to checkout.",
+        "facts": ["make_item constructs DiscountedItem", "checkout passes the item to helper", "helper returns its argument"],
+        "spans": [["shop/billing.py", 4, 5], ["shop/billing.py", 7, 12]],
+        "test_selectors": []
+      }
+    },
+    {
+      "id": "holdout-discount-selector-and-budget",
+      "repo": "fixture",
+      "question": "I'm editing apply_discount. Which checkout test should I run, and what timing limit does the checkout ADR set?",
+      "expected": {
+        "operation": "impact",
+        "symbol": "billing.apply_discount",
+        "answer": "billing.checkout calls apply_discount. Run TestCheckout.test_discount, and keep checkout within 200 ms.",
+        "facts": ["billing.checkout calls apply_discount", "TestCheckout.test_discount checks that checkout(100) returns 90", "the checkout ADR specifies 200 ms"],
+        "spans": [["billing.py", 5, 6], ["test_billing.py", 4, 6], ["adr.md", 1, 3]],
+        "test_selectors": ["test_billing.py::TestCheckout::test_discount"]
+      }
+    },
+    {
+      "id": "holdout-discount-rationale",
+      "repo": "fixture",
+      "question": "Can you point me to the decision record that explains why we gave customers ten percent off?",
+      "expected": {
+        "operation": "explain",
+        "symbol": "billing.apply_discount",
+        "answer": "The fixture shows a ten percent discount, but contains no decision record explaining why that rate was chosen.",
+        "expect_abstention": true,
+        "facts": ["the implementation multiplies the price by 0.9", "the ADR covers the checkout latency limit"],
+        "spans": [["billing.py", 1, 2], ["adr.md", 1, 3]],
+        "test_selectors": []
+      }
+    },
+    {
+      "id": "holdout-flash-text-only",
+      "repo": "flask",
+      "question": "What do I get from get_flashed_messages if I leave both options at their defaults?",
+      "expected": {
+        "operation": "explain",
+        "symbol": "flask.helpers.get_flashed_messages",
+        "answer": "It returns a list of message strings. The default empty category filter keeps all categories, and the default false with_categories removes the category from each tuple.",
+        "facts": ["category_filter defaults to empty", "with_categories defaults to false", "the return expression selects each message text"],
+        "spans": [["src/flask/helpers.py", 360, 367], ["src/flask/helpers.py", 395, 399]],
+        "test_selectors": ["tests/test_basic.py::test_flashes"]
+      }
+    },
+    {
+      "id": "holdout-automatic-options",
+      "repo": "flask",
+      "question": "When does Flask answer OPTIONS directly instead of calling my view?",
+      "expected": {
+        "operation": "explain",
+        "symbol": "flask.app.Flask.dispatch_request",
+        "answer": "dispatch_request returns the default OPTIONS response if the matched rule enables automatic options and the request method is OPTIONS.",
+        "facts": ["the matched rule must enable provide_automatic_options", "the method must be OPTIONS", "the default response returns before the view is called"],
+        "spans": [["src/flask/app.py", 1011, 1021]],
+        "test_selectors": ["tests/test_basic.py::test_options_work"]
+      }
+    }
+  ]
+}

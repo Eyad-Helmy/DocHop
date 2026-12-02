@@ -26,13 +26,16 @@ def test_no_evidence_skips_generation():
 @pytest.mark.parametrize("model", ["gemini/gemini-flash-latest", "openrouter/google/example"])
 def test_generation_sends_bounded_evidence_and_prints_source(monkeypatch, model):
     message = SimpleNamespace(content=json.dumps({"claims": [{"text": "It reads items[0].", "evidence_ids": ["E6"], "quotes": {"E6": "xxx"}}]}))
-    completion = Mock(return_value=SimpleNamespace(choices=[SimpleNamespace(message=message)]))
+    usage = SimpleNamespace(prompt_tokens=400, completion_tokens=20, prompt_tokens_details={"cached_tokens": 50},
+                            billed_tokens=370)
+    completion = Mock(return_value=SimpleNamespace(choices=[SimpleNamespace(message=message)], usage=usage))
     monkeypatch.setitem(sys.modules, "litellm", SimpleNamespace(completion=completion))
     monkeypatch.setitem(sys.modules, "openai", SimpleNamespace(APIError=RuntimeError))
     meta = dict(owner_symbol_id="shop.Item", source_file="shop.py", start_line=4, end_line=7)
     hit = SimpleNamespace(node=SimpleNamespace(metadata=meta, text="x" * 3000))
     result = SimpleNamespace(results=[hit] * 6, query="How?", target_symbol="shop.Item")
-    answer = generate_answer(result, model)
+    metrics = {}
+    answer = generate_answer(result, model, metrics=metrics)
     call = completion.call_args.kwargs
     assert call["model"] == model
     excerpts = json.loads(call["messages"][1]["content"])["excerpts"]
@@ -40,6 +43,27 @@ def test_generation_sends_bounded_evidence_and_prints_source(monkeypatch, model)
     assert len(excerpts[0]["text"]) == 2500
     assert "It reads items[0]. [E6]" in answer
     assert "[E6] shop.py:4-7" in answer
+    [attempt] = metrics["provider_calls"]
+    assert attempt["model"] == model and attempt["status"] == "response"
+    assert attempt["retries_configured"] == call["num_retries"] == 0
+    assert attempt["usage"] == {"input_tokens": 400, "output_tokens": 20, "cached_input_tokens": 50,
+                                "billed_tokens": 370, "billed_input_tokens": None, "billed_output_tokens": None,
+                                "reported_cost": None}
+
+
+def test_failed_generation_attempt_records_unknown_usage(monkeypatch):
+    completion = Mock(side_effect=RuntimeError("upstream failure"))
+    monkeypatch.setitem(sys.modules, "litellm", SimpleNamespace(completion=completion))
+    monkeypatch.setitem(sys.modules, "openai", SimpleNamespace(APIError=RuntimeError))
+    meta = dict(owner_symbol_id="shop.price", source_file="shop.py", start_line=1, end_line=1)
+    result = SimpleNamespace(results=[SimpleNamespace(node=SimpleNamespace(metadata=meta, text="return 42"))],
+                             query="How?", target_symbol="shop.price")
+    metrics = {}
+    with pytest.raises(RuntimeError, match="request failed"):
+        generate_answer(result, "gemini/test", metrics=metrics)
+    [attempt] = metrics["provider_calls"]
+    assert attempt["status"] == "error" and attempt["usage"] is None
+    assert metrics["timings_ms"]["provider_request"] >= 0
 
 
 @pytest.mark.parametrize("ids", [[], ["E1", "E9"], None, "E1", [{}]])
