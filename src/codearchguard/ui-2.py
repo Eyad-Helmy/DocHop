@@ -313,10 +313,12 @@ class DemoEngine:
             self.current_repo_key = cache_key
             return entry
 
-    def get_active_entry(self) -> RepoCacheEntry:
+    def get_active_entry(self, *, refresh: bool = True) -> RepoCacheEntry:
         with self._lock:
             if self.current_repo_key and self.current_repo_key in self.repos:
-                return self.load_repository(self.current_repo_key)
+                if refresh:
+                    return self.load_repository(self.current_repo_key)
+                return self.repos[self.current_repo_key]
         return self.load_repository("tests/fixtures/sample_repo")
 
     def serialize_repo_overview(self, entry: RepoCacheEntry) -> dict[str, Any]:
@@ -1302,7 +1304,8 @@ INDEX_HTML = r"""<!DOCTYPE html>
         <span id="qualityStatus" role="status"></span>
         <div class="rag-grid" id="qualityArms"></div>
       </section>
-      <h3>Hybrid retrieval preview</h3>
+      <h3>Retrieval preview</h3>
+      <p>The preview compares global and graph-scoped vector + BM25 ranking. Ask chooses its retrieval method from the question.</p>
       <div class="funnel-banner" id="ragFunnelBanner"></div>
 
       <div class="rag-grid">
@@ -1319,9 +1322,9 @@ INDEX_HTML = r"""<!DOCTYPE html>
         <div class="panel">
           <div class="panel-header" style="border-bottom:2px solid var(--emerald);">
             <h3 class="panel-title" style="color:#6EE7B7;">
-              🛡️ CodeArchGuard: Graph-Scoped Hybrid RAG (FR-07 + FR-09)
+              Graph-scoped hybrid preview (vector + BM25)
             </h3>
-            <span class="badge-pill" style="background:rgba(16,185,129,0.2); color:#6EE7B7; border-color:rgba(16,185,129,0.5);">100% Blast-Radius Verified</span>
+            <span class="badge-pill" style="background:rgba(16,185,129,0.2); color:#6EE7B7; border-color:rgba(16,185,129,0.5);">Graph-scoped candidates</span>
           </div>
           <div style="padding:14px;" id="scopedRagColumn"></div>
         </div>
@@ -2260,6 +2263,18 @@ INDEX_HTML = r"""<!DOCTYPE html>
       return true;
     }
 
+    const answerStatuses = {
+      answered: 'Answered',
+      partial: 'Partial answer',
+      abstained: 'Insufficient evidence',
+      no_evidence: 'No verified evidence',
+      no_callers: 'No callers found',
+      no_callees: 'No callees found',
+      provider_error: 'Provider request failed',
+      invalid_answer: 'Answer withheld',
+      retrieval_only: 'Retrieval only'
+    };
+
     async function askRepository() {
       const question = document.getElementById('askQuestion').value.trim();
       if (!question || !REPO_DATA || REPO_LOADING) return;
@@ -2283,11 +2298,12 @@ INDEX_HTML = r"""<!DOCTYPE html>
         const times = data.timings_ms;
         const seconds = ms => ((ms || 0) / 1000).toFixed(1) + ' s';
         const timing = times && data.route !== 'graph' ? [
-          'Model startup ' + seconds((times.embedding_import || 0) + (times.embedding_init || 0)),
-          'Retrieval ' + seconds(times.retrieval),
-          'Generation ' + seconds(times.generation)
-        ].join(' | ') : '';
-        output.textContent = [data.route + ' — ' + data.reason, data.graph_backend, data.target,
+          (times.embedding_import != null || times.embedding_init != null) &&
+            'Model startup ' + seconds((times.embedding_import || 0) + (times.embedding_init || 0)),
+          times.retrieval != null && 'Retrieval ' + seconds(times.retrieval),
+          times.generation != null && 'Generation ' + seconds(times.generation)
+        ].filter(Boolean).join(' | ') : '';
+        output.textContent = [answerStatuses[data.status], data.route + ' — ' + data.reason, data.graph_backend, data.target,
           'Snapshot ' + (data.snapshot || 'unavailable') + ' | ' + data.elapsed_ms + ' ms',
           timing, data.answer, ...skipped].filter(Boolean).join('\n');
         for (const item of data.sources) {
@@ -2334,10 +2350,11 @@ INDEX_HTML = r"""<!DOCTYPE html>
           const heading = document.createElement('h4');
           heading.textContent = title;
           const timing = document.createElement('p');
-          timing.textContent = arm.status + ' | Retrieval ' + arm.retrieval_ms + ' ms | Generation ' + arm.generation_ms + ' ms';
+          timing.textContent = [answerStatuses[arm.status], 'Retrieval ' + arm.retrieval_ms + ' ms',
+            arm.generation_ms != null && 'Generation ' + arm.generation_ms + ' ms'].filter(Boolean).join(' | ');
           const answer = document.createElement('pre');
           answer.style.whiteSpace = 'pre-wrap';
-          answer.textContent = arm.error || arm.answer;
+          answer.textContent = arm.answer || arm.error || '';
           panel.append(heading, timing, answer);
           for (const source of arm.sources) {
             const details = document.createElement('details');
@@ -2529,7 +2546,8 @@ class CodeArchGuardHTTPHandler(BaseHTTPRequestHandler):
             if not 0 < length <= 32768:
                 raise ValueError("Invalid question size.")
             body = json.loads(self.rfile.read(length))
-            entry = ENGINE.get_active_entry()
+            # Ask validates the selected snapshot inside its timed preparation.
+            entry = ENGINE.get_active_entry(refresh=self.path != "/api/ask")
             if body.get("repo") != entry.rel_or_display_path:
                 raise ValueError("Repository selection changed. Reload the repository.")
             if self.path == "/api/compare":
@@ -2548,10 +2566,13 @@ class CodeArchGuardHTTPHandler(BaseHTTPRequestHandler):
             try:
                 result["answer"] = ask_repository(entry.repo_path, body.get("symbol") or None,
                                                   body["question"], details=result, metrics=metrics,
-                                                  snapshot_options=ENGINE.snapshot_options)
+                                                  snapshot_options=ENGINE.snapshot_options,
+                                                  prepared_snapshot=(entry.graph, entry.chunks))
             except InvalidAnswerError as error:
                 result["status"] = "invalid_answer"
-                result["answer"] = str(error).partition("\n")[0] + "\nExpand the verified excerpts below."
+                result["answer"] = str(error).partition("\n")[0]
+            if "status" in metrics:
+                result["status"] = metrics["status"]
             result["timings_ms"] = metrics.get("timings_ms", {})
             result["elapsed_ms"] = round((time.perf_counter() - started) * 1000)
             self._send_json(result)

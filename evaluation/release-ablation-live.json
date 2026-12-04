@@ -1,0 +1,1590 @@
+{
+  "model": "openrouter/google/gemma-4-26b-a4b-it",
+  "retrieval_ablation": [
+    {
+      "case": "discount",
+      "arms": {
+        "global_dense": {
+          "timings_ms": [
+            252.05,
+            31.49,
+            31.05
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 1.0
+          },
+          "rejected_hits": 0,
+          "candidate_count": 9,
+          "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] billing.py:1-2\n[E2] billing.py:5-6\n[E3] test_billing.py:5-6\n[E4] test_billing.py:9-10\n[E5] billing.py:10-10",
+          "claims": [],
+          "sources": [
+            {
+              "file": "billing.py",
+              "excerpt": "def apply_discount(price):\n    return price * 0.9",
+              "start": 1,
+              "end": 2
+            },
+            {
+              "file": "billing.py",
+              "excerpt": "def checkout(price):\n    return apply_discount(price)",
+              "start": 5,
+              "end": 6
+            },
+            {
+              "file": "test_billing.py",
+              "excerpt": "def test_discount(self):\n        assert checkout(100) == 90",
+              "start": 5,
+              "end": 6
+            },
+            {
+              "file": "test_billing.py",
+              "excerpt": "def test_archive():\n    assert archive_price(2.567) == 2.57",
+              "start": 9,
+              "end": 10
+            },
+            {
+              "file": "billing.py",
+              "excerpt": "Historical price calculation for archived orders.",
+              "start": 10,
+              "end": 10
+            }
+          ],
+          "status": "abstained",
+          "provider_calls": [
+            {
+              "model": "openrouter/google/gemma-4-26b-a4b-it",
+              "status": "response",
+              "retries_configured": 0,
+              "reported_model": "google/gemma-4-26b-a4b-it",
+              "usage": {
+                "input_tokens": 339,
+                "output_tokens": 49,
+                "cached_input_tokens": 0,
+                "billed_tokens": null,
+                "billed_input_tokens": null,
+                "billed_output_tokens": null,
+                "reported_cost": 4.374e-05
+              }
+            }
+          ],
+          "generation_ms": 2181.84
+        },
+        "global_hybrid": {
+          "timings_ms": [
+            27.86,
+            31.42,
+            25.58
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 0.5
+          },
+          "rejected_hits": 0,
+          "candidate_count": 9,
+          "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] billing.py:5-6\n[E2] billing.py:1-2\n[E3] adr.md:1-1\n[E4] test_billing.py:5-6\n[E5] test_billing.py:9-10",
+          "claims": [],
+          "sources": [
+            {
+              "file": "billing.py",
+              "excerpt": "def checkout(price):\n    return apply_discount(price)",
+              "start": 5,
+              "end": 6
+            },
+            {
+              "file": "billing.py",
+              "excerpt": "def apply_discount(price):\n    return price * 0.9",
+              "start": 1,
+              "end": 2
+            },
+            {
+              "file": "adr.md",
+              "excerpt": "# Checkout latency",
+              "start": 1,
+              "end": 1
+            },
+            {
+              "file": "test_billing.py",
+              "excerpt": "def test_discount(self):\n        assert checkout(100) == 90",
+              "start": 5,
+              "end": 6
+            },
+            {
+              "file": "test_billing.py",
+              "excerpt": "def test_archive():\n    assert archive_price(2.567) == 2.57",
+              "start": 9,
+              "end": 10
+            }
+          ],
+          "status": "abstained",
+          "provider_calls": [
+            {
+              "model": "openrouter/google/gemma-4-26b-a4b-it",
+              "status": "response",
+              "retries_configured": 0,
+              "reported_model": "google/gemma-4-26b-a4b-it",
+              "usage": {
+                "input_tokens": 333,
+                "output_tokens": 45,
+                "cached_input_tokens": 0,
+                "billed_tokens": null,
+                "billed_input_tokens": null,
+                "billed_output_tokens": null,
+                "reported_cost": 4.212e-05
+              }
+            }
+          ],
+          "generation_ms": 708.66
+        },
+        "scoped_dense": {
+          "timings_ms": [
+            25.98,
+            23.95,
+            27.82
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 1.0
+          },
+          "rejected_hits": 0,
+          "candidate_count": 1,
+          "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] billing.py:1-2",
+          "claims": [],
+          "sources": [
+            {
+              "file": "billing.py",
+              "excerpt": "def apply_discount(price):\n    return price * 0.9",
+              "start": 1,
+              "end": 2
+            }
+          ],
+          "status": "abstained",
+          "provider_calls": [
+            {
+              "model": "openrouter/google/gemma-4-26b-a4b-it",
+              "status": "response",
+              "retries_configured": 0,
+              "reported_model": "google/gemma-4-26b-a4b-it",
+              "usage": {
+                "input_tokens": 181,
+                "output_tokens": 42,
+                "cached_input_tokens": 0,
+                "billed_tokens": null,
+                "billed_input_tokens": null,
+                "billed_output_tokens": null,
+                "reported_cost": 2.16675e-05
+              }
+            }
+          ],
+          "generation_ms": 677.98
+        },
+        "scoped_hybrid": {
+          "timings_ms": [
+            21.73,
+            24.52,
+            23.87
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 1.0
+          },
+          "rejected_hits": 0,
+          "candidate_count": 1,
+          "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] billing.py:1-2",
+          "claims": [],
+          "sources": [
+            {
+              "file": "billing.py",
+              "excerpt": "def apply_discount(price):\n    return price * 0.9",
+              "start": 1,
+              "end": 2
+            }
+          ],
+          "status": "abstained",
+          "provider_calls": [
+            {
+              "model": "openrouter/google/gemma-4-26b-a4b-it",
+              "status": "response",
+              "retries_configured": 0,
+              "reported_model": "google/gemma-4-26b-a4b-it",
+              "usage": {
+                "input_tokens": 181,
+                "output_tokens": 42,
+                "cached_input_tokens": 128,
+                "billed_tokens": null,
+                "billed_input_tokens": null,
+                "billed_output_tokens": null,
+                "reported_cost": 1.78275e-05
+              }
+            }
+          ],
+          "generation_ms": 706.13
+        }
+      }
+    },
+    {
+      "case": "impact",
+      "arms": {
+        "global_dense": {
+          "timings_ms": [
+            31.75,
+            25.43,
+            27.03
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 0.25
+          },
+          "rejected_hits": 0,
+          "candidate_count": 9,
+          "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] billing.py:1-2\n[E2] adr.md:1-1\n[E3] test_billing.py:5-6\n[E4] adr.md:3-3\n[E5] billing.py:5-6",
+          "claims": [],
+          "sources": [
+            {
+              "file": "billing.py",
+              "excerpt": "def apply_discount(price):\n    return price * 0.9",
+              "start": 1,
+              "end": 2
+            },
+            {
+              "file": "adr.md",
+              "excerpt": "# Checkout latency",
+              "start": 1,
+              "end": 1
+            },
+            {
+              "file": "test_billing.py",
+              "excerpt": "def test_discount(self):\n        assert checkout(100) == 90",
+              "start": 5,
+              "end": 6
+            },
+            {
+              "file": "adr.md",
+              "excerpt": "billing.checkout must finish within 200 ms.",
+              "start": 3,
+              "end": 3
+            },
+            {
+              "file": "billing.py",
+              "excerpt": "def checkout(price):\n    return apply_discount(price)",
+              "start": 5,
+              "end": 6
+            }
+          ],
+          "status": "abstained",
+          "provider_calls": [
+            {
+              "model": "openrouter/google/gemma-4-26b-a4b-it",
+              "status": "response",
+              "retries_configured": 0,
+              "reported_model": "google/gemma-4-26b-a4b-it",
+              "usage": {
+                "input_tokens": 318,
+                "output_tokens": 70,
+                "cached_input_tokens": 0,
+                "billed_tokens": null,
+                "billed_input_tokens": null,
+                "billed_output_tokens": null,
+                "reported_cost": 3.7215e-05
+              }
+            }
+          ],
+          "generation_ms": 782.33
+        },
+        "global_hybrid": {
+          "timings_ms": [
+            28.15,
+            28.86,
+            26.64
+          ],
+          "scores": {
+            "recall": 0.5,
+            "reciprocal_rank": 0.5
+          },
+          "rejected_hits": 0,
+          "candidate_count": 9,
+          "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] adr.md:1-1\n[E2] adr.md:3-3\n[E3] test_billing.py:5-6\n[E4] billing.py:1-2\n[E5] billing.py:10-10",
+          "claims": [],
+          "sources": [
+            {
+              "file": "adr.md",
+              "excerpt": "# Checkout latency",
+              "start": 1,
+              "end": 1
+            },
+            {
+              "file": "adr.md",
+              "excerpt": "billing.checkout must finish within 200 ms.",
+              "start": 3,
+              "end": 3
+            },
+            {
+              "file": "test_billing.py",
+              "excerpt": "def test_discount(self):\n        assert checkout(100) == 90",
+              "start": 5,
+              "end": 6
+            },
+            {
+              "file": "billing.py",
+              "excerpt": "def apply_discount(price):\n    return price * 0.9",
+              "start": 1,
+              "end": 2
+            },
+            {
+              "file": "billing.py",
+              "excerpt": "Historical price calculation for archived orders.",
+              "start": 10,
+              "end": 10
+            }
+          ],
+          "status": "abstained",
+          "provider_calls": [
+            {
+              "model": "openrouter/google/gemma-4-26b-a4b-it",
+              "status": "response",
+              "retries_configured": 0,
+              "reported_model": "google/gemma-4-26b-a4b-it",
+              "usage": {
+                "input_tokens": 313,
+                "output_tokens": 90,
+                "cached_input_tokens": 0,
+                "billed_tokens": null,
+                "billed_input_tokens": null,
+                "billed_output_tokens": null,
+                "reported_cost": 4.13775e-05
+              }
+            }
+          ],
+          "generation_ms": 818.67
+        },
+        "scoped_dense": {
+          "timings_ms": [
+            21.66,
+            21.36,
+            21.22
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 0.25
+          },
+          "rejected_hits": 0,
+          "candidate_count": 6,
+          "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] billing.py:1-2\n[E2] adr.md:1-1\n[E3] test_billing.py:5-6\n[E4] adr.md:3-3\n[E5] billing.py:5-6",
+          "claims": [],
+          "sources": [
+            {
+              "file": "billing.py",
+              "excerpt": "def apply_discount(price):\n    return price * 0.9",
+              "start": 1,
+              "end": 2
+            },
+            {
+              "file": "adr.md",
+              "excerpt": "# Checkout latency",
+              "start": 1,
+              "end": 1
+            },
+            {
+              "file": "test_billing.py",
+              "excerpt": "def test_discount(self):\n        assert checkout(100) == 90",
+              "start": 5,
+              "end": 6
+            },
+            {
+              "file": "adr.md",
+              "excerpt": "billing.checkout must finish within 200 ms.",
+              "start": 3,
+              "end": 3
+            },
+            {
+              "file": "billing.py",
+              "excerpt": "def checkout(price):\n    return apply_discount(price)",
+              "start": 5,
+              "end": 6
+            }
+          ],
+          "status": "abstained",
+          "provider_calls": [
+            {
+              "model": "openrouter/google/gemma-4-26b-a4b-it",
+              "status": "response",
+              "retries_configured": 0,
+              "reported_model": "google/gemma-4-26b-a4b-it",
+              "usage": {
+                "input_tokens": 318,
+                "output_tokens": 78,
+                "cached_input_tokens": 0,
+                "billed_tokens": null,
+                "billed_input_tokens": null,
+                "billed_output_tokens": null,
+                "reported_cost": 4.968e-05
+              }
+            }
+          ],
+          "generation_ms": 961.01
+        },
+        "scoped_hybrid": {
+          "timings_ms": [
+            48.0,
+            40.12,
+            37.58
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 0.5
+          },
+          "rejected_hits": 0,
+          "candidate_count": 6,
+          "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] adr.md:1-1\n[E2] adr.md:3-3\n[E3] test_billing.py:5-6\n[E4] billing.py:5-6\n[E5] billing.py:1-2",
+          "claims": [],
+          "sources": [
+            {
+              "file": "adr.md",
+              "excerpt": "# Checkout latency",
+              "start": 1,
+              "end": 1
+            },
+            {
+              "file": "adr.md",
+              "excerpt": "billing.checkout must finish within 200 ms.",
+              "start": 3,
+              "end": 3
+            },
+            {
+              "file": "test_billing.py",
+              "excerpt": "def test_discount(self):\n        assert checkout(100) == 90",
+              "start": 5,
+              "end": 6
+            },
+            {
+              "file": "billing.py",
+              "excerpt": "def checkout(price):\n    return apply_discount(price)",
+              "start": 5,
+              "end": 6
+            },
+            {
+              "file": "billing.py",
+              "excerpt": "def apply_discount(price):\n    return price * 0.9",
+              "start": 1,
+              "end": 2
+            }
+          ],
+          "status": "abstained",
+          "provider_calls": [
+            {
+              "model": "openrouter/google/gemma-4-26b-a4b-it",
+              "status": "response",
+              "retries_configured": 0,
+              "reported_model": "google/gemma-4-26b-a4b-it",
+              "usage": {
+                "input_tokens": 319,
+                "output_tokens": 73,
+                "cached_input_tokens": 128,
+                "billed_tokens": null,
+                "billed_input_tokens": null,
+                "billed_output_tokens": null,
+                "reported_cost": 3.41175e-05
+              }
+            }
+          ],
+          "generation_ms": 857.08
+        }
+      }
+    },
+    {
+      "case": "missing-rationale",
+      "arms": {
+        "global_dense": {
+          "timings_ms": [
+            23.46,
+            23.09,
+            21.04
+          ],
+          "scores": null,
+          "rejected_hits": 0,
+          "candidate_count": 9,
+          "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] billing.py:1-2\n[E2] test_billing.py:5-6\n[E3] billing.py:5-6\n[E4] adr.md:3-3\n[E5] test_billing.py:9-10",
+          "claims": [],
+          "sources": [
+            {
+              "file": "billing.py",
+              "excerpt": "def apply_discount(price):\n    return price * 0.9",
+              "start": 1,
+              "end": 2
+            },
+            {
+              "file": "test_billing.py",
+              "excerpt": "def test_discount(self):\n        assert checkout(100) == 90",
+              "start": 5,
+              "end": 6
+            },
+            {
+              "file": "billing.py",
+              "excerpt": "def checkout(price):\n    return apply_discount(price)",
+              "start": 5,
+              "end": 6
+            },
+            {
+              "file": "adr.md",
+              "excerpt": "billing.checkout must finish within 200 ms.",
+              "start": 3,
+              "end": 3
+            },
+            {
+              "file": "test_billing.py",
+              "excerpt": "def test_archive():\n    assert archive_price(2.567) == 2.57",
+              "start": 9,
+              "end": 10
+            }
+          ],
+          "status": "abstained",
+          "provider_calls": [
+            {
+              "model": "openrouter/google/gemma-4-26b-a4b-it",
+              "status": "response",
+              "retries_configured": 0,
+              "reported_model": "google/gemma-4-26b-a4b-it",
+              "usage": {
+                "input_tokens": 343,
+                "output_tokens": 6,
+                "cached_input_tokens": 0,
+                "billed_tokens": null,
+                "billed_input_tokens": null,
+                "billed_output_tokens": null,
+                "reported_cost": 2.45025e-05
+              }
+            }
+          ],
+          "generation_ms": 486.44
+        },
+        "global_hybrid": {
+          "timings_ms": [
+            24.2,
+            22.21,
+            24.16
+          ],
+          "scores": null,
+          "rejected_hits": 0,
+          "candidate_count": 9,
+          "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] adr.md:3-3\n[E2] test_billing.py:5-6\n[E3] test_billing.py:9-10\n[E4] billing.py:1-2\n[E5] adr.md:1-1",
+          "claims": [],
+          "sources": [
+            {
+              "file": "adr.md",
+              "excerpt": "billing.checkout must finish within 200 ms.",
+              "start": 3,
+              "end": 3
+            },
+            {
+              "file": "test_billing.py",
+              "excerpt": "def test_discount(self):\n        assert checkout(100) == 90",
+              "start": 5,
+              "end": 6
+            },
+            {
+              "file": "test_billing.py",
+              "excerpt": "def test_archive():\n    assert archive_price(2.567) == 2.57",
+              "start": 9,
+              "end": 10
+            },
+            {
+              "file": "billing.py",
+              "excerpt": "def apply_discount(price):\n    return price * 0.9",
+              "start": 1,
+              "end": 2
+            },
+            {
+              "file": "adr.md",
+              "excerpt": "# Checkout latency",
+              "start": 1,
+              "end": 1
+            }
+          ],
+          "status": "abstained",
+          "provider_calls": [
+            {
+              "model": "openrouter/google/gemma-4-26b-a4b-it",
+              "status": "response",
+              "retries_configured": 0,
+              "reported_model": "google/gemma-4-26b-a4b-it",
+              "usage": {
+                "input_tokens": 331,
+                "output_tokens": 6,
+                "cached_input_tokens": 0,
+                "billed_tokens": null,
+                "billed_input_tokens": null,
+                "billed_output_tokens": null,
+                "reported_cost": 3.141e-05
+              }
+            }
+          ],
+          "generation_ms": 687.15
+        },
+        "scoped_dense": {
+          "timings_ms": [
+            21.14,
+            21.35,
+            22.35
+          ],
+          "scores": null,
+          "rejected_hits": 0,
+          "candidate_count": 6,
+          "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] billing.py:1-2\n[E2] test_billing.py:5-6\n[E3] billing.py:5-6\n[E4] adr.md:3-3\n[E5] adr.md:1-1",
+          "claims": [],
+          "sources": [
+            {
+              "file": "billing.py",
+              "excerpt": "def apply_discount(price):\n    return price * 0.9",
+              "start": 1,
+              "end": 2
+            },
+            {
+              "file": "test_billing.py",
+              "excerpt": "def test_discount(self):\n        assert checkout(100) == 90",
+              "start": 5,
+              "end": 6
+            },
+            {
+              "file": "billing.py",
+              "excerpt": "def checkout(price):\n    return apply_discount(price)",
+              "start": 5,
+              "end": 6
+            },
+            {
+              "file": "adr.md",
+              "excerpt": "billing.checkout must finish within 200 ms.",
+              "start": 3,
+              "end": 3
+            },
+            {
+              "file": "adr.md",
+              "excerpt": "# Checkout latency",
+              "start": 1,
+              "end": 1
+            }
+          ],
+          "status": "abstained",
+          "provider_calls": [
+            {
+              "model": "openrouter/google/gemma-4-26b-a4b-it",
+              "status": "response",
+              "retries_configured": 0,
+              "reported_model": "google/gemma-4-26b-a4b-it",
+              "usage": {
+                "input_tokens": 316,
+                "output_tokens": 6,
+                "cached_input_tokens": 0,
+                "billed_tokens": null,
+                "billed_input_tokens": null,
+                "billed_output_tokens": null,
+                "reported_cost": 3.006e-05
+              }
+            }
+          ],
+          "generation_ms": 575.6
+        },
+        "scoped_hybrid": {
+          "timings_ms": [
+            27.21,
+            27.18,
+            25.07
+          ],
+          "scores": null,
+          "rejected_hits": 0,
+          "candidate_count": 6,
+          "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] test_billing.py:5-6\n[E2] adr.md:1-1\n[E3] adr.md:3-3\n[E4] billing.py:5-6\n[E5] billing.py:1-2",
+          "claims": [],
+          "sources": [
+            {
+              "file": "test_billing.py",
+              "excerpt": "def test_discount(self):\n        assert checkout(100) == 90",
+              "start": 5,
+              "end": 6
+            },
+            {
+              "file": "adr.md",
+              "excerpt": "# Checkout latency",
+              "start": 1,
+              "end": 1
+            },
+            {
+              "file": "adr.md",
+              "excerpt": "billing.checkout must finish within 200 ms.",
+              "start": 3,
+              "end": 3
+            },
+            {
+              "file": "billing.py",
+              "excerpt": "def checkout(price):\n    return apply_discount(price)",
+              "start": 5,
+              "end": 6
+            },
+            {
+              "file": "billing.py",
+              "excerpt": "def apply_discount(price):\n    return price * 0.9",
+              "start": 1,
+              "end": 2
+            }
+          ],
+          "status": "abstained",
+          "provider_calls": [
+            {
+              "model": "openrouter/google/gemma-4-26b-a4b-it",
+              "status": "response",
+              "retries_configured": 0,
+              "reported_model": "google/gemma-4-26b-a4b-it",
+              "usage": {
+                "input_tokens": 316,
+                "output_tokens": 6,
+                "cached_input_tokens": 128,
+                "billed_tokens": null,
+                "billed_input_tokens": null,
+                "billed_output_tokens": null,
+                "reported_cost": 1.884e-05
+              }
+            }
+          ],
+          "generation_ms": 408.57
+        }
+      }
+    },
+    {
+      "case": "flash-storage",
+      "arms": {
+        "global_dense": {
+          "timings_ms": [
+            331.05,
+            379.25,
+            379.96
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 1.0
+          },
+          "rejected_hits": 0,
+          "candidate_count": 2589,
+          "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] src/flask/helpers.py:326-357\n[E2] src/flask/helpers.py:327-329\n[E3] src/flask/helpers.py:360-399\n[E4] src/flask/helpers.py:363-367\n[E5] tests/test_signals.py:139-160",
+          "claims": [],
+          "sources": [
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "def flash(message: str, category: str = \"message\") -> None:\n    # Original implementation:\n    #\n    #     session.setdefault('_flashes', []).append((category, message))\n    #\n    # This assumed that changes made to mutable structures in the session are\n    # always in sync with the session object, which is not true for session\n    # implementations that use external storage for keeping their keys/values.\n    flashes = session.get(\"_flashes\", [])\n    flashes.append((category, message))\n    session[\"_flashes\"] = flashes\n    app = current_app._get_current_object()\n    message_flashed.send(\n        app,\n        _async_wrapper=app.ensure_sync,\n        message=message,\n        category=category,\n    )",
+              "start": 326,
+              "end": 357
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "Flashes a message to the next request.  In order to remove the\nflashed message from the session and to display it to the user,\nthe template has to call :func:`get_flashed_messages`.",
+              "start": 327,
+              "end": 329
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "def get_flashed_messages(\n    with_categories: bool = False, category_filter: t.Iterable[str] = ()\n) -> list[str] | list[tuple[str, str]]:\n    flashes = app_ctx._flashes\n    if flashes is None:\n        flashes = session.pop(\"_flashes\") if \"_flashes\" in session else []\n        app_ctx._flashes = flashes\n    if category_filter:\n        flashes = list(filter(lambda f: f[0] in category_filter, flashes))\n    if not with_categories:\n        return [x[1] for x in flashes]\n    return flashes",
+              "start": 360,
+              "end": 399
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "Pulls all flashed messages from the session and returns them.\nFurther calls in the same request to the function will return\nthe same messages.  By default just the messages are returned,\nbut when `with_categories` is set to ``True``, the return value will\nbe a list of tuples in the form ``(category, message)`` instead.",
+              "start": 363,
+              "end": 367
+            },
+            {
+              "file": "tests/test_signals.py",
+              "excerpt": "def test_flash_signal(app):\n    @app.route(\"/\")\n    def index():\n        flask.flash(\"This is a flash message\", category=\"notice\")\n        return flask.redirect(\"/other\")\n\n    recorded = []\n\n    def record(sender, message, category):\n        recorded.append((message, category))\n\n    flask.message_flashed.connect(record, app)\n    try:\n        client = app.test_client()\n        with client.session_transaction():\n            client.get(\"/\")\n            assert len(recorded) == 1\n            message, category = recorded[0]\n            assert message == \"This is a flash message\"\n            assert category == \"notice\"\n    finally:\n        flask.message_flashed.disconnect(record, app)",
+              "start": 139,
+              "end": 160
+            }
+          ],
+          "status": "abstained",
+          "provider_calls": [
+            {
+              "model": "openrouter/google/gemma-4-26b-a4b-it",
+              "status": "response",
+              "retries_configured": 0,
+              "reported_model": "google/gemma-4-26b-a4b-it",
+              "usage": {
+                "input_tokens": 962,
+                "output_tokens": 136,
+                "cached_input_tokens": 2,
+                "billed_tokens": null,
+                "billed_input_tokens": null,
+                "billed_output_tokens": null,
+                "reported_cost": 6.952e-05
+              }
+            }
+          ],
+          "generation_ms": 3676.05
+        },
+        "global_hybrid": {
+          "timings_ms": [
+            660.64,
+            519.94,
+            513.71
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 1.0
+          },
+          "rejected_hits": 0,
+          "candidate_count": 2589,
+          "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] src/flask/helpers.py:326-357\n[E2] src/flask/helpers.py:327-329\n[E3] src/flask/helpers.py:363-367\n[E4] src/flask/helpers.py:360-399\n[E5] src/flask/helpers.py:334-339",
+          "claims": [],
+          "sources": [
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "def flash(message: str, category: str = \"message\") -> None:\n    # Original implementation:\n    #\n    #     session.setdefault('_flashes', []).append((category, message))\n    #\n    # This assumed that changes made to mutable structures in the session are\n    # always in sync with the session object, which is not true for session\n    # implementations that use external storage for keeping their keys/values.\n    flashes = session.get(\"_flashes\", [])\n    flashes.append((category, message))\n    session[\"_flashes\"] = flashes\n    app = current_app._get_current_object()\n    message_flashed.send(\n        app,\n        _async_wrapper=app.ensure_sync,\n        message=message,\n        category=category,\n    )",
+              "start": 326,
+              "end": 357
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "Flashes a message to the next request.  In order to remove the\nflashed message from the session and to display it to the user,\nthe template has to call :func:`get_flashed_messages`.",
+              "start": 327,
+              "end": 329
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "Pulls all flashed messages from the session and returns them.\nFurther calls in the same request to the function will return\nthe same messages.  By default just the messages are returned,\nbut when `with_categories` is set to ``True``, the return value will\nbe a list of tuples in the form ``(category, message)`` instead.",
+              "start": 363,
+              "end": 367
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "def get_flashed_messages(\n    with_categories: bool = False, category_filter: t.Iterable[str] = ()\n) -> list[str] | list[tuple[str, str]]:\n    flashes = app_ctx._flashes\n    if flashes is None:\n        flashes = session.pop(\"_flashes\") if \"_flashes\" in session else []\n        app_ctx._flashes = flashes\n    if category_filter:\n        flashes = list(filter(lambda f: f[0] in category_filter, flashes))\n    if not with_categories:\n        return [x[1] for x in flashes]\n    return flashes",
+              "start": 360,
+              "end": 399
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": ":param message: the message to be flashed.\n:param category: the category for the message.  The following values\n                 are recommended: ``'message'`` for any kind of message,\n                 ``'error'`` for errors, ``'info'`` for information\n                 messages and ``'warning'`` for warnings.  However any\n                 kind of string can be used as category.",
+              "start": 334,
+              "end": 339
+            }
+          ],
+          "status": "abstained",
+          "provider_calls": [
+            {
+              "model": "openrouter/google/gemma-4-26b-a4b-it",
+              "status": "response",
+              "retries_configured": 0,
+              "reported_model": "google/gemma-4-26b-a4b-it",
+              "usage": {
+                "input_tokens": 826,
+                "output_tokens": 111,
+                "cached_input_tokens": 0,
+                "billed_tokens": null,
+                "billed_input_tokens": null,
+                "billed_output_tokens": null,
+                "reported_cost": 0.00010431
+              }
+            }
+          ],
+          "generation_ms": 700.22
+        },
+        "scoped_dense": {
+          "timings_ms": [
+            34.99,
+            26.82,
+            24.58
+          ],
+          "scores": {
+            "recall": 0.5,
+            "reciprocal_rank": 1.0
+          },
+          "rejected_hits": 0,
+          "candidate_count": 18,
+          "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] src/flask/helpers.py:326-357\n[E2] src/flask/helpers.py:327-329\n[E3] tests/test_signals.py:139-160\n[E4] tests/test_basic.py:630-708\n[E5] tests/test_basic.py:621-627",
+          "claims": [],
+          "sources": [
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "def flash(message: str, category: str = \"message\") -> None:\n    # Original implementation:\n    #\n    #     session.setdefault('_flashes', []).append((category, message))\n    #\n    # This assumed that changes made to mutable structures in the session are\n    # always in sync with the session object, which is not true for session\n    # implementations that use external storage for keeping their keys/values.\n    flashes = session.get(\"_flashes\", [])\n    flashes.append((category, message))\n    session[\"_flashes\"] = flashes\n    app = current_app._get_current_object()\n    message_flashed.send(\n        app,\n        _async_wrapper=app.ensure_sync,\n        message=message,\n        category=category,\n    )",
+              "start": 326,
+              "end": 357
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "Flashes a message to the next request.  In order to remove the\nflashed message from the session and to display it to the user,\nthe template has to call :func:`get_flashed_messages`.",
+              "start": 327,
+              "end": 329
+            },
+            {
+              "file": "tests/test_signals.py",
+              "excerpt": "def test_flash_signal(app):\n    @app.route(\"/\")\n    def index():\n        flask.flash(\"This is a flash message\", category=\"notice\")\n        return flask.redirect(\"/other\")\n\n    recorded = []\n\n    def record(sender, message, category):\n        recorded.append((message, category))\n\n    flask.message_flashed.connect(record, app)\n    try:\n        client = app.test_client()\n        with client.session_transaction():\n            client.get(\"/\")\n            assert len(recorded) == 1\n            message, category = recorded[0]\n            assert message == \"This is a flash message\"\n            assert category == \"notice\"\n    finally:\n        flask.message_flashed.disconnect(record, app)",
+              "start": 139,
+              "end": 160
+            },
+            {
+              "file": "tests/test_basic.py",
+              "excerpt": "def test_extended_flashing(app):\n    # Be sure app.testing=True below, else tests can fail silently.\n    #\n    # Specifically, if app.testing is not set to True, the AssertionErrors\n    # in the view functions will cause a 500 response to the test client\n    # instead of propagating exceptions.\n\n    @app.route(\"/\")\n    def index():\n        flask.flash(\"Hello World\")\n        flask.flash(\"Hello World\", \"error\")\n        flask.flash(Markup(\"<em>Testing</em>\"), \"warning\")\n        return \"\"\n\n    @app.route(\"/test/\")\n    def test():\n        messages = flask.get_flashed_messages()\n        assert list(messages) == [\n            \"Hello World\",\n            \"Hello World\",\n            Markup(\"<em>Testing</em>\"),\n        ]\n        return \"\"\n\n    @app.route(\"/test_with_categories/\")\n    def test_with_categories():\n        messages = flask.get_flashed_messages(with_categories=True)\n        assert len(messages) == 3\n        assert list(messages) == [\n            (\"message\", \"Hello World\"),\n            (\"error\", \"Hello World\"),\n            (\"warning\", Markup(\"<em>Testing</em>\")),\n        ]\n        return \"\"\n\n    @app.route(\"/test_filter/\")\n    def test_filter():\n        messages = flask.get_flashed_messages(\n            category_filter=[\"message\"], with_categories=True\n        )\n        assert list(messages) == [(\"message\", \"Hello World\")]\n        return \"\"\n\n    @app.route(\"/test_filters/\")\n    def test_filters():\n        messages = flask.get_flashed_messages(\n            category_filter=[\"message\", \"warning\"], with_categories=True\n        )\n        assert list(messages) == [\n            (\"message\", \"Hello World\"),\n            (\"warning\", Markup(\"<em>Testing</em>\")),\n        ]\n        return \"\"\n\n    @app.route(\"/test_filters_without_returning_categories/\")\n    def test_filters2():\n        messages = flask.get_flashed_messages(category_filter=[\"message\", \"warning\"])\n        assert len(messages) == 2\n        assert messages[0] == \"Hello World\"\n        assert messages[1] == Markup(\"<em>Testing</em>\")\n        return \"\"\n\n    # Create new test client on each test to clean flashed messages.\n\n    client = app.test_client()\n    client.get(\"/\")\n    client.get(\"/test_with_categories/\")\n\n    client = app.test_client()\n    client.get(\"/\")\n    client.get(\"/test_filter/\")\n\n    client = app.test_client()\n    client.get(\"/\")\n    client.get(\"/test_filters/\")\n\n    client = app.test_client()\n    client.get(\"/\")\n    client.get(\"/test_filters_without_returning_categories/\")",
+              "start": 630,
+              "end": 708
+            },
+            {
+              "file": "tests/test_basic.py",
+              "excerpt": "def test_flashes(app, req_ctx):\n    assert not flask.session.modified\n    flask.flash(\"Zap\")\n    flask.session.modified = False\n    flask.flash(\"Zip\")\n    assert flask.session.modified\n    assert list(flask.get_flashed_messages()) == [\"Zap\", \"Zip\"]",
+              "start": 621,
+              "end": 627
+            }
+          ],
+          "status": "abstained",
+          "provider_calls": [
+            {
+              "model": "openrouter/google/gemma-4-26b-a4b-it",
+              "status": "response",
+              "retries_configured": 0,
+              "reported_model": "google/gemma-4-26b-a4b-it",
+              "usage": {
+                "input_tokens": 1591,
+                "output_tokens": 129,
+                "cached_input_tokens": 0,
+                "billed_tokens": null,
+                "billed_input_tokens": null,
+                "billed_output_tokens": null,
+                "reported_cost": 0.00017802
+              }
+            }
+          ],
+          "generation_ms": 848.66
+        },
+        "scoped_hybrid": {
+          "timings_ms": [
+            43.96,
+            36.73,
+            37.1
+          ],
+          "scores": {
+            "recall": 0.5,
+            "reciprocal_rank": 1.0
+          },
+          "rejected_hits": 0,
+          "candidate_count": 18,
+          "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] src/flask/helpers.py:326-357\n[E2] src/flask/helpers.py:327-329\n[E3] tests/test_signals.py:139-160\n[E4] src/flask/helpers.py:334-339\n[E5] tests/test_basic.py:630-708",
+          "claims": [],
+          "sources": [
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "def flash(message: str, category: str = \"message\") -> None:\n    # Original implementation:\n    #\n    #     session.setdefault('_flashes', []).append((category, message))\n    #\n    # This assumed that changes made to mutable structures in the session are\n    # always in sync with the session object, which is not true for session\n    # implementations that use external storage for keeping their keys/values.\n    flashes = session.get(\"_flashes\", [])\n    flashes.append((category, message))\n    session[\"_flashes\"] = flashes\n    app = current_app._get_current_object()\n    message_flashed.send(\n        app,\n        _async_wrapper=app.ensure_sync,\n        message=message,\n        category=category,\n    )",
+              "start": 326,
+              "end": 357
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "Flashes a message to the next request.  In order to remove the\nflashed message from the session and to display it to the user,\nthe template has to call :func:`get_flashed_messages`.",
+              "start": 327,
+              "end": 329
+            },
+            {
+              "file": "tests/test_signals.py",
+              "excerpt": "def test_flash_signal(app):\n    @app.route(\"/\")\n    def index():\n        flask.flash(\"This is a flash message\", category=\"notice\")\n        return flask.redirect(\"/other\")\n\n    recorded = []\n\n    def record(sender, message, category):\n        recorded.append((message, category))\n\n    flask.message_flashed.connect(record, app)\n    try:\n        client = app.test_client()\n        with client.session_transaction():\n            client.get(\"/\")\n            assert len(recorded) == 1\n            message, category = recorded[0]\n            assert message == \"This is a flash message\"\n            assert category == \"notice\"\n    finally:\n        flask.message_flashed.disconnect(record, app)",
+              "start": 139,
+              "end": 160
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": ":param message: the message to be flashed.\n:param category: the category for the message.  The following values\n                 are recommended: ``'message'`` for any kind of message,\n                 ``'error'`` for errors, ``'info'`` for information\n                 messages and ``'warning'`` for warnings.  However any\n                 kind of string can be used as category.",
+              "start": 334,
+              "end": 339
+            },
+            {
+              "file": "tests/test_basic.py",
+              "excerpt": "def test_extended_flashing(app):\n    # Be sure app.testing=True below, else tests can fail silently.\n    #\n    # Specifically, if app.testing is not set to True, the AssertionErrors\n    # in the view functions will cause a 500 response to the test client\n    # instead of propagating exceptions.\n\n    @app.route(\"/\")\n    def index():\n        flask.flash(\"Hello World\")\n        flask.flash(\"Hello World\", \"error\")\n        flask.flash(Markup(\"<em>Testing</em>\"), \"warning\")\n        return \"\"\n\n    @app.route(\"/test/\")\n    def test():\n        messages = flask.get_flashed_messages()\n        assert list(messages) == [\n            \"Hello World\",\n            \"Hello World\",\n            Markup(\"<em>Testing</em>\"),\n        ]\n        return \"\"\n\n    @app.route(\"/test_with_categories/\")\n    def test_with_categories():\n        messages = flask.get_flashed_messages(with_categories=True)\n        assert len(messages) == 3\n        assert list(messages) == [\n            (\"message\", \"Hello World\"),\n            (\"error\", \"Hello World\"),\n            (\"warning\", Markup(\"<em>Testing</em>\")),\n        ]\n        return \"\"\n\n    @app.route(\"/test_filter/\")\n    def test_filter():\n        messages = flask.get_flashed_messages(\n            category_filter=[\"message\"], with_categories=True\n        )\n        assert list(messages) == [(\"message\", \"Hello World\")]\n        return \"\"\n\n    @app.route(\"/test_filters/\")\n    def test_filters():\n        messages = flask.get_flashed_messages(\n            category_filter=[\"message\", \"warning\"], with_categories=True\n        )\n        assert list(messages) == [\n            (\"message\", \"Hello World\"),\n            (\"warning\", Markup(\"<em>Testing</em>\")),\n        ]\n        return \"\"\n\n    @app.route(\"/test_filters_without_returning_categories/\")\n    def test_filters2():\n        messages = flask.get_flashed_messages(category_filter=[\"message\", \"warning\"])\n        assert len(messages) == 2\n        assert messages[0] == \"Hello World\"\n        assert messages[1] == Markup(\"<em>Testing</em>\")\n        return \"\"\n\n    # Create new test client on each test to clean flashed messages.\n\n    client = app.test_client()\n    client.get(\"/\")\n    client.get(\"/test_with_categories/\")\n\n    client = app.test_client()\n    client.get(\"/\")\n    client.get(\"/test_filter/\")\n\n    client = app.test_client()\n    client.get(\"/\")\n    client.get(\"/test_filters/\")\n\n    client = app.test_client()\n    client.get(\"/\")\n    client.get(\"/test_filters_without_returning_categories/\")",
+              "start": 630,
+              "end": 708
+            }
+          ],
+          "status": "abstained",
+          "provider_calls": [
+            {
+              "model": "openrouter/google/gemma-4-26b-a4b-it",
+              "status": "response",
+              "retries_configured": 0,
+              "reported_model": "google/gemma-4-26b-a4b-it",
+              "usage": {
+                "input_tokens": 1588,
+                "output_tokens": 143,
+                "cached_input_tokens": 0,
+                "billed_tokens": null,
+                "billed_input_tokens": null,
+                "billed_output_tokens": null,
+                "reported_cost": 0.000139365
+              }
+            }
+          ],
+          "generation_ms": 1148.31
+        }
+      }
+    },
+    {
+      "case": "flash-filter",
+      "arms": {
+        "global_dense": {
+          "timings_ms": [
+            452.09,
+            378.43,
+            397.68
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 0.2
+          },
+          "rejected_hits": 0,
+          "candidate_count": 2589,
+          "answer": "Partial answer. Some claims lacked verified support.\nOnly categories in the list provided to `category_filter` will be returned. [E2] [E4]\n\nRetrieved sources:\n[E1] src/flask/helpers.py:369-372\n[E2] src/flask/helpers.py:387-389\n[E3] src/flask/helpers.py:363-367\n[E4] src/flask/helpers.py:374-377\n[E5] src/flask/helpers.py:360-399",
+          "claims": [
+            {
+              "text": "Only categories in the list provided to `category_filter` will be returned.",
+              "evidence_ids": [
+                "E2",
+                "E4"
+              ],
+              "quotes": {
+                "E2": "category_filter: filter of categories to limit return values.  Only\n                        categories in the list will be returned.",
+                "E4": "`category_filter` filters the messages down to only those matching the\n  provided categories."
+              }
+            }
+          ],
+          "sources": [
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "Filter the flashed messages to one or more categories by providing those\ncategories in `category_filter`.  This allows rendering categories in\nseparate html blocks.  The `with_categories` and `category_filter`\narguments are distinct:",
+              "start": 369,
+              "end": 372
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": ":param with_categories: set to ``True`` to also receive categories.\n:param category_filter: filter of categories to limit return values.  Only\n                        categories in the list will be returned.",
+              "start": 387,
+              "end": 389
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "Pulls all flashed messages from the session and returns them.\nFurther calls in the same request to the function will return\nthe same messages.  By default just the messages are returned,\nbut when `with_categories` is set to ``True``, the return value will\nbe a list of tuples in the form ``(category, message)`` instead.",
+              "start": 363,
+              "end": 367
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "* `with_categories` controls whether categories are returned with message\n  text (``True`` gives a tuple, where ``False`` gives just the message text).\n* `category_filter` filters the messages down to only those matching the\n  provided categories.",
+              "start": 374,
+              "end": 377
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "def get_flashed_messages(\n    with_categories: bool = False, category_filter: t.Iterable[str] = ()\n) -> list[str] | list[tuple[str, str]]:\n    flashes = app_ctx._flashes\n    if flashes is None:\n        flashes = session.pop(\"_flashes\") if \"_flashes\" in session else []\n        app_ctx._flashes = flashes\n    if category_filter:\n        flashes = list(filter(lambda f: f[0] in category_filter, flashes))\n    if not with_categories:\n        return [x[1] for x in flashes]\n    return flashes",
+              "start": 360,
+              "end": 399
+            }
+          ],
+          "status": "partial",
+          "provider_calls": [
+            {
+              "model": "openrouter/google/gemma-4-26b-a4b-it",
+              "status": "response",
+              "retries_configured": 0,
+              "reported_model": "google/gemma-4-26b-a4b-it",
+              "usage": {
+                "input_tokens": 665,
+                "output_tokens": 227,
+                "cached_input_tokens": 0,
+                "billed_tokens": null,
+                "billed_input_tokens": null,
+                "billed_output_tokens": null,
+                "reported_cost": 9.59625e-05
+              }
+            }
+          ],
+          "generation_ms": 1405.1
+        },
+        "global_hybrid": {
+          "timings_ms": [
+            638.31,
+            551.59,
+            538.99
+          ],
+          "scores": {
+            "recall": 0.0,
+            "reciprocal_rank": 0.0
+          },
+          "rejected_hits": 0,
+          "candidate_count": 2589,
+          "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] src/flask/helpers.py:369-372\n[E2] src/flask/helpers.py:363-367\n[E3] src/flask/helpers.py:326-357\n[E4] src/flask/helpers.py:387-389\n[E5] src/flask/helpers.py:334-339",
+          "claims": [],
+          "sources": [
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "Filter the flashed messages to one or more categories by providing those\ncategories in `category_filter`.  This allows rendering categories in\nseparate html blocks.  The `with_categories` and `category_filter`\narguments are distinct:",
+              "start": 369,
+              "end": 372
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "Pulls all flashed messages from the session and returns them.\nFurther calls in the same request to the function will return\nthe same messages.  By default just the messages are returned,\nbut when `with_categories` is set to ``True``, the return value will\nbe a list of tuples in the form ``(category, message)`` instead.",
+              "start": 363,
+              "end": 367
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "def flash(message: str, category: str = \"message\") -> None:\n    # Original implementation:\n    #\n    #     session.setdefault('_flashes', []).append((category, message))\n    #\n    # This assumed that changes made to mutable structures in the session are\n    # always in sync with the session object, which is not true for session\n    # implementations that use external storage for keeping their keys/values.\n    flashes = session.get(\"_flashes\", [])\n    flashes.append((category, message))\n    session[\"_flashes\"] = flashes\n    app = current_app._get_current_object()\n    message_flashed.send(\n        app,\n        _async_wrapper=app.ensure_sync,\n        message=message,\n        category=category,\n    )",
+              "start": 326,
+              "end": 357
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": ":param with_categories: set to ``True`` to also receive categories.\n:param category_filter: filter of categories to limit return values.  Only\n                        categories in the list will be returned.",
+              "start": 387,
+              "end": 389
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": ":param message: the message to be flashed.\n:param category: the category for the message.  The following values\n                 are recommended: ``'message'`` for any kind of message,\n                 ``'error'`` for errors, ``'info'`` for information\n                 messages and ``'warning'`` for warnings.  However any\n                 kind of string can be used as category.",
+              "start": 334,
+              "end": 339
+            }
+          ],
+          "status": "abstained",
+          "provider_calls": [
+            {
+              "model": "openrouter/google/gemma-4-26b-a4b-it",
+              "status": "response",
+              "retries_configured": 0,
+              "reported_model": "google/gemma-4-26b-a4b-it",
+              "usage": {
+                "input_tokens": 719,
+                "output_tokens": 134,
+                "cached_input_tokens": 0,
+                "billed_tokens": null,
+                "billed_input_tokens": null,
+                "billed_output_tokens": null,
+                "reported_cost": 7.86825e-05
+              }
+            }
+          ],
+          "generation_ms": 1119.63
+        },
+        "scoped_dense": {
+          "timings_ms": [
+            35.23,
+            23.37,
+            24.24
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 0.2
+          },
+          "rejected_hits": 0,
+          "candidate_count": 8,
+          "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] src/flask/helpers.py:369-372\n[E2] src/flask/helpers.py:387-389\n[E3] src/flask/helpers.py:363-367\n[E4] src/flask/helpers.py:374-377\n[E5] src/flask/helpers.py:360-399",
+          "claims": [],
+          "sources": [
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "Filter the flashed messages to one or more categories by providing those\ncategories in `category_filter`.  This allows rendering categories in\nseparate html blocks.  The `with_categories` and `category_filter`\narguments are distinct:",
+              "start": 369,
+              "end": 372
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": ":param with_categories: set to ``True`` to also receive categories.\n:param category_filter: filter of categories to limit return values.  Only\n                        categories in the list will be returned.",
+              "start": 387,
+              "end": 389
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "Pulls all flashed messages from the session and returns them.\nFurther calls in the same request to the function will return\nthe same messages.  By default just the messages are returned,\nbut when `with_categories` is set to ``True``, the return value will\nbe a list of tuples in the form ``(category, message)`` instead.",
+              "start": 363,
+              "end": 367
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "* `with_categories` controls whether categories are returned with message\n  text (``True`` gives a tuple, where ``False`` gives just the message text).\n* `category_filter` filters the messages down to only those matching the\n  provided categories.",
+              "start": 374,
+              "end": 377
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "def get_flashed_messages(\n    with_categories: bool = False, category_filter: t.Iterable[str] = ()\n) -> list[str] | list[tuple[str, str]]:\n    flashes = app_ctx._flashes\n    if flashes is None:\n        flashes = session.pop(\"_flashes\") if \"_flashes\" in session else []\n        app_ctx._flashes = flashes\n    if category_filter:\n        flashes = list(filter(lambda f: f[0] in category_filter, flashes))\n    if not with_categories:\n        return [x[1] for x in flashes]\n    return flashes",
+              "start": 360,
+              "end": 399
+            }
+          ],
+          "status": "abstained",
+          "provider_calls": [
+            {
+              "model": "openrouter/google/gemma-4-26b-a4b-it",
+              "status": "response",
+              "retries_configured": 0,
+              "reported_model": "google/gemma-4-26b-a4b-it",
+              "usage": {
+                "input_tokens": 665,
+                "output_tokens": 249,
+                "cached_input_tokens": 0,
+                "billed_tokens": null,
+                "billed_input_tokens": null,
+                "billed_output_tokens": null,
+                "reported_cost": 0.00012708
+              }
+            }
+          ],
+          "generation_ms": 1080.72
+        },
+        "scoped_hybrid": {
+          "timings_ms": [
+            26.48,
+            25.14,
+            29.91
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 0.2
+          },
+          "rejected_hits": 0,
+          "candidate_count": 8,
+          "answer": "Partial answer. Some claims lacked verified support.\n`category_filter` filters the messages down to only those matching the provided categories. [E4]\n\nRetrieved sources:\n[E1] src/flask/helpers.py:369-372\n[E2] src/flask/helpers.py:363-367\n[E3] src/flask/helpers.py:387-389\n[E4] src/flask/helpers.py:374-377\n[E5] src/flask/helpers.py:360-399",
+          "claims": [
+            {
+              "text": "`category_filter` filters the messages down to only those matching the provided categories.",
+              "evidence_ids": [
+                "E4"
+              ],
+              "quotes": {
+                "E4": "`category_filter` filters the messages down to only those matching the\n  provided categories."
+              },
+              "},{": {
+                "text": "The function filters flashed messages using `list(filter(lambda f: f[0] in category_filter, flashes))` when `category_filter` is provided.",
+                "evidence_ids": [
+                  "E5"
+                ],
+                "quotes": {
+                  "E5": "if category_filter:\n        flashes = list(filter(lambda f: f[0] in category_filter, flashes))"
+                }
+              }
+            }
+          ],
+          "sources": [
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "Filter the flashed messages to one or more categories by providing those\ncategories in `category_filter`.  This allows rendering categories in\nseparate html blocks.  The `with_categories` and `category_filter`\narguments are distinct:",
+              "start": 369,
+              "end": 372
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "Pulls all flashed messages from the session and returns them.\nFurther calls in the same request to the function will return\nthe same messages.  By default just the messages are returned,\nbut when `with_categories` is set to ``True``, the return value will\nbe a list of tuples in the form ``(category, message)`` instead.",
+              "start": 363,
+              "end": 367
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": ":param with_categories: set to ``True`` to also receive categories.\n:param category_filter: filter of categories to limit return values.  Only\n                        categories in the list will be returned.",
+              "start": 387,
+              "end": 389
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "* `with_categories` controls whether categories are returned with message\n  text (``True`` gives a tuple, where ``False`` gives just the message text).\n* `category_filter` filters the messages down to only those matching the\n  provided categories.",
+              "start": 374,
+              "end": 377
+            },
+            {
+              "file": "src/flask/helpers.py",
+              "excerpt": "def get_flashed_messages(\n    with_categories: bool = False, category_filter: t.Iterable[str] = ()\n) -> list[str] | list[tuple[str, str]]:\n    flashes = app_ctx._flashes\n    if flashes is None:\n        flashes = session.pop(\"_flashes\") if \"_flashes\" in session else []\n        app_ctx._flashes = flashes\n    if category_filter:\n        flashes = list(filter(lambda f: f[0] in category_filter, flashes))\n    if not with_categories:\n        return [x[1] for x in flashes]\n    return flashes",
+              "start": 360,
+              "end": 399
+            }
+          ],
+          "status": "partial",
+          "provider_calls": [
+            {
+              "model": "openrouter/google/gemma-4-26b-a4b-it",
+              "status": "response",
+              "retries_configured": 0,
+              "reported_model": "google/gemma-4-26b-a4b-it",
+              "usage": {
+                "input_tokens": 665,
+                "output_tokens": 279,
+                "cached_input_tokens": 0,
+                "billed_tokens": null,
+                "billed_input_tokens": null,
+                "billed_output_tokens": null,
+                "reported_cost": 0.00013518
+              }
+            }
+          ],
+          "generation_ms": 1255.31
+        }
+      }
+    },
+    {
+      "case": "dispatch",
+      "arms": {
+        "global_dense": {
+          "timings_ms": [
+            378.88,
+            471.73,
+            384.49
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 0.5
+          },
+          "rejected_hits": 0,
+          "candidate_count": 2589,
+          "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] src/flask/ctx.py:406-407\n[E2] src/flask/app.py:993-1021\n[E3] src/flask/cli.py:1060-1106\n[E4] src/flask/views.py:182-191\n[E5] src/flask/views.py:16-135",
+          "claims": [],
+          "sources": [
+            {
+              "file": "src/flask/ctx.py",
+              "excerpt": "Apply routing to the current request, storing either the matched\nendpoint and args, or a routing exception.",
+              "start": 406,
+              "end": 407
+            },
+            {
+              "file": "src/flask/app.py",
+              "excerpt": "def dispatch_request(self, ctx: AppContext) -> ft.ResponseReturnValue:\n        req = ctx.request\n\n        if req.routing_exception is not None:\n            self.raise_routing_exception(req)\n        rule: Rule = req.url_rule  # type: ignore[assignment]\n        # if we provide automatic options for this URL and the\n        # request came with the OPTIONS method, reply automatically\n        if (\n            getattr(rule, \"provide_automatic_options\", False)\n            and req.method == \"OPTIONS\"\n        ):\n            return self.make_default_options_response(ctx)\n        # otherwise dispatch to the handler for that endpoint\n        view_args: dict[str, t.Any] = req.view_args  # type: ignore[assignment]\n        return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]",
+              "start": 993,
+              "end": 1021
+            },
+            {
+              "file": "src/flask/cli.py",
+              "excerpt": "def routes_command(sort: str, all_methods: bool) -> None:\n    rules = list(current_app.url_map.iter_rules())\n\n    if not rules:\n        click.echo(\"No routes were registered.\")\n        return\n\n    ignored_methods = set() if all_methods else {\"HEAD\", \"OPTIONS\"}\n    host_matching = current_app.url_map.host_matching\n    has_domain = any(rule.host if host_matching else rule.subdomain for rule in rules)\n    rows = []\n\n    for rule in rules:\n        row = [\n            rule.endpoint,\n            \", \".join(sorted((rule.methods or set()) - ignored_methods)),\n        ]\n\n        if has_domain:\n            row.append((rule.host if host_matching else rule.subdomain) or \"\")\n\n        row.append(rule.rule)\n        rows.append(row)\n\n    headers = [\"Endpoint\", \"Methods\"]\n    sorts = [\"endpoint\", \"methods\"]\n\n    if has_domain:\n        headers.append(\"Host\" if host_matching else \"Subdomain\")\n        sorts.append(\"domain\")\n\n    headers.append(\"Rule\")\n    sorts.append(\"rule\")\n\n    try:\n        rows.sort(key=itemgetter(sorts.index(sort)))\n    except ValueError:\n        pass\n\n    rows.insert(0, headers)\n    widths = [max(len(row[i]) for row in rows) for i in range(len(headers))]\n    rows.insert(1, [\"-\" * w for w in widths])\n    template = \"  \".join(f\"{{{i}:<{w}}}\" for i, w in enumerate(widths))\n\n    for row in rows:\n        click.echo(template.format(*row))",
+              "start": 1060,
+              "end": 1106
+            },
+            {
+              "file": "src/flask/views.py",
+              "excerpt": "def dispatch_request(self, **kwargs: t.Any) -> ft.ResponseReturnValue:\n        meth = getattr(self, request.method.lower(), None)\n\n        # If the request method is HEAD and we don't have a handler for it\n        # retry with GET.\n        if meth is None and request.method == \"HEAD\":\n            meth = getattr(self, \"get\", None)\n\n        assert meth is not None, f\"Unimplemented method {request.method!r}\"\n        return current_app.ensure_sync(meth)(**kwargs)  # type: ignore[no-any-return]",
+              "start": 182,
+              "end": 191
+            },
+            {
+              "file": "src/flask/views.py",
+              "excerpt": "class View:\n\n    #: The methods this view is registered for. Uses the same default\n    #: (``[\"GET\", \"HEAD\", \"OPTIONS\"]``) as ``route`` and\n    #: ``add_url_rule`` by default.\n    methods: t.ClassVar[t.Collection[str] | None] = None\n\n    #: Control whether the ``OPTIONS`` method is handled automatically.\n    #: Uses the same default (``True``) as ``route`` and\n    #: ``add_url_rule`` by default.\n    provide_automatic_options: t.ClassVar[bool | None] = None\n\n    #: A list of decorators to apply, in order, to the generated view\n    #: function. Remember that ``@decorator`` syntax is applied bottom\n    #: to top, so the first decorator in the list would be the bottom\n    #: decorator.\n    #:\n    #: .. versionadded:: 0.8\n    decorators: t.ClassVar[list[t.Callable[..., t.Any]]] = []\n\n    #: Create a new instance of this view class for every request by\n    #: default. If a view subclass sets this to ``False``, the same\n    #: instance is used for every request.\n    #:\n    #: A single instance is more efficient, especially if complex setup\n    #: is done during init. However, storing data on ``self`` is no\n    #: longer safe across requests, and :data:`~flask.g` should be used\n    #: instead.\n    #:\n    #: .. versionadded:: 2.2\n    init_every_request: t.ClassVar[bool] = True",
+              "start": 16,
+              "end": 135
+            }
+          ],
+          "status": "abstained",
+          "provider_calls": [
+            {
+              "model": "openrouter/google/gemma-4-26b-a4b-it",
+              "status": "response",
+              "retries_configured": 0,
+              "reported_model": "google/gemma-4-26b-a4b-it",
+              "usage": {
+                "input_tokens": 1511,
+                "output_tokens": 110,
+                "cached_input_tokens": 0,
+                "billed_tokens": null,
+                "billed_input_tokens": null,
+                "billed_output_tokens": null,
+                "reported_cost": 0.0001267425
+              }
+            }
+          ],
+          "generation_ms": 929.33
+        },
+        "global_hybrid": {
+          "timings_ms": [
+            530.09,
+            711.98,
+            610.24
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 0.3333333333333333
+          },
+          "rejected_hits": 0,
+          "candidate_count": 2589,
+          "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] src/flask/ctx.py:406-407\n[E2] src/flask/app.py:994-997\n[E3] src/flask/app.py:993-1021\n[E4] src/flask/sansio/scaffold.py:412-415\n[E5] src/flask/cli.py:1060-1106",
+          "claims": [],
+          "sources": [
+            {
+              "file": "src/flask/ctx.py",
+              "excerpt": "Apply routing to the current request, storing either the matched\nendpoint and args, or a routing exception.",
+              "start": 406,
+              "end": 407
+            },
+            {
+              "file": "src/flask/app.py",
+              "excerpt": "Does the request dispatching.  Matches the URL and returns the\nreturn value of the view or error handler.  This does not have to\nbe a response object.  In order to convert the return value to a\nproper response object, call :func:`make_response`.",
+              "start": 994,
+              "end": 997
+            },
+            {
+              "file": "src/flask/app.py",
+              "excerpt": "def dispatch_request(self, ctx: AppContext) -> ft.ResponseReturnValue:\n        req = ctx.request\n\n        if req.routing_exception is not None:\n            self.raise_routing_exception(req)\n        rule: Rule = req.url_rule  # type: ignore[assignment]\n        # if we provide automatic options for this URL and the\n        # request came with the OPTIONS method, reply automatically\n        if (\n            getattr(rule, \"provide_automatic_options\", False)\n            and req.method == \"OPTIONS\"\n        ):\n            return self.make_default_options_response(ctx)\n        # otherwise dispatch to the handler for that endpoint\n        view_args: dict[str, t.Any] = req.view_args  # type: ignore[assignment]\n        return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]",
+              "start": 993,
+              "end": 1021
+            },
+            {
+              "file": "src/flask/sansio/scaffold.py",
+              "excerpt": "``view_func`` does not necessarily need to be passed, but if the\nrule should participate in routing an endpoint name must be\nassociated with a view function at some point with the\n:meth:`endpoint` decorator.",
+              "start": 412,
+              "end": 415
+            },
+            {
+              "file": "src/flask/cli.py",
+              "excerpt": "def routes_command(sort: str, all_methods: bool) -> None:\n    rules = list(current_app.url_map.iter_rules())\n\n    if not rules:\n        click.echo(\"No routes were registered.\")\n        return\n\n    ignored_methods = set() if all_methods else {\"HEAD\", \"OPTIONS\"}\n    host_matching = current_app.url_map.host_matching\n    has_domain = any(rule.host if host_matching else rule.subdomain for rule in rules)\n    rows = []\n\n    for rule in rules:\n        row = [\n            rule.endpoint,\n            \", \".join(sorted((rule.methods or set()) - ignored_methods)),\n        ]\n\n        if has_domain:\n            row.append((rule.host if host_matching else rule.subdomain) or \"\")\n\n        row.append(rule.rule)\n        rows.append(row)\n\n    headers = [\"Endpoint\", \"Methods\"]\n    sorts = [\"endpoint\", \"methods\"]\n\n    if has_domain:\n        headers.append(\"Host\" if host_matching else \"Subdomain\")\n        sorts.append(\"domain\")\n\n    headers.append(\"Rule\")\n    sorts.append(\"rule\")\n\n    try:\n        rows.sort(key=itemgetter(sorts.index(sort)))\n    except ValueError:\n        pass\n\n    rows.insert(0, headers)\n    widths = [max(len(row[i]) for row in rows) for i in range(len(headers))]\n    rows.insert(1, [\"-\" * w for w in widths])\n    template = \"  \".join(f\"{{{i}:<{w}}}\" for i, w in enumerate(widths))\n\n    for row in rows:\n        click.echo(template.format(*row))",
+              "start": 1060,
+              "end": 1106
+            }
+          ],
+          "status": "abstained",
+          "provider_calls": [
+            {
+              "model": "openrouter/google/gemma-4-26b-a4b-it",
+              "status": "response",
+              "retries_configured": 0,
+              "reported_model": "google/gemma-4-26b-a4b-it",
+              "usage": {
+                "input_tokens": 1099,
+                "output_tokens": 114,
+                "cached_input_tokens": 0,
+                "billed_tokens": null,
+                "billed_input_tokens": null,
+                "billed_output_tokens": null,
+                "reported_cost": 9.98325e-05
+              }
+            }
+          ],
+          "generation_ms": 849.67
+        },
+        "scoped_dense": {
+          "timings_ms": [
+            36.92,
+            35.21,
+            39.13
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 1.0
+          },
+          "rejected_hits": 0,
+          "candidate_count": 57,
+          "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] src/flask/app.py:993-1021\n[E2] src/flask/debughelpers.py:57-78\n[E3] src/flask/app.py:994-997\n[E4] src/flask/app.py:1003-1005\n[E5] src/flask/app.py:569-570",
+          "claims": [],
+          "sources": [
+            {
+              "file": "src/flask/app.py",
+              "excerpt": "def dispatch_request(self, ctx: AppContext) -> ft.ResponseReturnValue:\n        req = ctx.request\n\n        if req.routing_exception is not None:\n            self.raise_routing_exception(req)\n        rule: Rule = req.url_rule  # type: ignore[assignment]\n        # if we provide automatic options for this URL and the\n        # request came with the OPTIONS method, reply automatically\n        if (\n            getattr(rule, \"provide_automatic_options\", False)\n            and req.method == \"OPTIONS\"\n        ):\n            return self.make_default_options_response(ctx)\n        # otherwise dispatch to the handler for that endpoint\n        view_args: dict[str, t.Any] = req.view_args  # type: ignore[assignment]\n        return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]",
+              "start": 993,
+              "end": 1021
+            },
+            {
+              "file": "src/flask/debughelpers.py",
+              "excerpt": "def __init__(self, request: Request) -> None:\n        exc = request.routing_exception\n        assert isinstance(exc, RequestRedirect)\n        buf = [\n            f\"A request was sent to '{request.url}', but routing issued\"\n            f\" a redirect to the canonical URL '{exc.new_url}'.\"\n        ]\n\n        if f\"{request.base_url}/\" == exc.new_url.partition(\"?\")[0]:\n            buf.append(\n                \" The URL was defined with a trailing slash. Flask\"\n                \" will redirect to the URL with a trailing slash if it\"\n                \" was accessed without one.\"\n            )\n\n        buf.append(\n            \" Send requests to the canonical URL, or use 307 or 308 for\"\n            \" routing redirects. Otherwise, browsers will drop form\"\n            \" data.\\n\\n\"\n            \"This exception is only raised in debug mode.\"\n        )\n        super().__init__(\"\".join(buf))",
+              "start": 57,
+              "end": 78
+            },
+            {
+              "file": "src/flask/app.py",
+              "excerpt": "Does the request dispatching.  Matches the URL and returns the\nreturn value of the view or error handler.  This does not have to\nbe a response object.  In order to convert the return value to a\nproper response object, call :func:`make_response`.",
+              "start": 994,
+              "end": 997
+            },
+            {
+              "file": "src/flask/app.py",
+              "excerpt": ".. versionchanged:: 0.7\n   This no longer does the exception handling, this code was\n   moved to the new :meth:`full_dispatch_request`.",
+              "start": 1003,
+              "end": 1005
+            },
+            {
+              "file": "src/flask/app.py",
+              "excerpt": "In debug mode, intercept a routing redirect and replace it with\nan error if the body will be discarded.",
+              "start": 569,
+              "end": 570
+            }
+          ],
+          "status": "abstained",
+          "provider_calls": [
+            {
+              "model": "openrouter/google/gemma-4-26b-a4b-it",
+              "status": "response",
+              "retries_configured": 0,
+              "reported_model": "google/gemma-4-26b-a4b-it",
+              "usage": {
+                "input_tokens": 862,
+                "output_tokens": 110,
+                "cached_input_tokens": 0,
+                "billed_tokens": null,
+                "billed_input_tokens": null,
+                "billed_output_tokens": null,
+                "reported_cost": 0.00010728
+              }
+            }
+          ],
+          "generation_ms": 819.74
+        },
+        "scoped_hybrid": {
+          "timings_ms": [
+            37.95,
+            38.39,
+            38.64
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 0.5
+          },
+          "rejected_hits": 0,
+          "candidate_count": 57,
+          "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] src/flask/app.py:994-997\n[E2] src/flask/app.py:993-1021\n[E3] src/flask/debughelpers.py:57-78\n[E4] src/flask/app.py:169-172\n[E5] src/flask/app.py:1113-1113",
+          "claims": [],
+          "sources": [
+            {
+              "file": "src/flask/app.py",
+              "excerpt": "Does the request dispatching.  Matches the URL and returns the\nreturn value of the view or error handler.  This does not have to\nbe a response object.  In order to convert the return value to a\nproper response object, call :func:`make_response`.",
+              "start": 994,
+              "end": 997
+            },
+            {
+              "file": "src/flask/app.py",
+              "excerpt": "def dispatch_request(self, ctx: AppContext) -> ft.ResponseReturnValue:\n        req = ctx.request\n\n        if req.routing_exception is not None:\n            self.raise_routing_exception(req)\n        rule: Rule = req.url_rule  # type: ignore[assignment]\n        # if we provide automatic options for this URL and the\n        # request came with the OPTIONS method, reply automatically\n        if (\n            getattr(rule, \"provide_automatic_options\", False)\n            and req.method == \"OPTIONS\"\n        ):\n            return self.make_default_options_response(ctx)\n        # otherwise dispatch to the handler for that endpoint\n        view_args: dict[str, t.Any] = req.view_args  # type: ignore[assignment]\n        return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]",
+              "start": 993,
+              "end": 1021
+            },
+            {
+              "file": "src/flask/debughelpers.py",
+              "excerpt": "def __init__(self, request: Request) -> None:\n        exc = request.routing_exception\n        assert isinstance(exc, RequestRedirect)\n        buf = [\n            f\"A request was sent to '{request.url}', but routing issued\"\n            f\" a redirect to the canonical URL '{exc.new_url}'.\"\n        ]\n\n        if f\"{request.base_url}/\" == exc.new_url.partition(\"?\")[0]:\n            buf.append(\n                \" The URL was defined with a trailing slash. Flask\"\n                \" will redirect to the URL with a trailing slash if it\"\n                \" was accessed without one.\"\n            )\n\n        buf.append(\n            \" Send requests to the canonical URL, or use 307 or 308 for\"\n            \" routing redirects. Otherwise, browsers will drop form\"\n            \" data.\\n\\n\"\n            \"This exception is only raised in debug mode.\"\n        )\n        super().__init__(\"\".join(buf))",
+              "start": 57,
+              "end": 78
+            },
+            {
+              "file": "src/flask/app.py",
+              "excerpt": ".. versionadded:: 1.0\n   The ``subdomain_matching`` parameter was added. Subdomain\n   matching needs to be enabled manually now. Setting\n   :data:`SERVER_NAME` does not implicitly enable it.",
+              "start": 169,
+              "end": 172
+            },
+            {
+              "file": "src/flask/app.py",
+              "excerpt": "Override this method to change how the app runs async views.",
+              "start": 1113,
+              "end": 1113
+            }
+          ],
+          "status": "abstained",
+          "provider_calls": [
+            {
+              "model": "openrouter/google/gemma-4-26b-a4b-it",
+              "status": "response",
+              "retries_configured": 0,
+              "reported_model": "google/gemma-4-26b-a4b-it",
+              "usage": {
+                "input_tokens": 859,
+                "output_tokens": 67,
+                "cached_input_tokens": 0,
+                "billed_tokens": null,
+                "billed_input_tokens": null,
+                "billed_output_tokens": null,
+                "reported_cost": 7.30575e-05
+              }
+            }
+          ],
+          "generation_ms": 641.06
+        }
+      }
+    }
+  ]
+}

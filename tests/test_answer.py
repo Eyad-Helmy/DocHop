@@ -27,14 +27,14 @@ def test_no_evidence_skips_generation():
 
 def test_generation_sends_bounded_evidence_and_prints_source(monkeypatch):
     model = "gemini/gemini-flash-latest"
-    message = SimpleNamespace(content=json.dumps({"claims": [{"text": "It reads items[0].", "evidence_ids": ["E6"], "quotes": {"E6": "xxx"}}]}))
+    message = SimpleNamespace(content=json.dumps({"claims": [{"text": "It returns items[0].", "evidence_ids": ["E6"], "quotes": {"E6": "return items[0]"}}]}))
     usage = SimpleNamespace(prompt_tokens=400, completion_tokens=20, prompt_tokens_details={"cached_tokens": 50},
                             billed_tokens=370)
     completion = Mock(return_value=SimpleNamespace(choices=[SimpleNamespace(message=message)], usage=usage))
     monkeypatch.setitem(sys.modules, "litellm", SimpleNamespace(completion=completion))
     monkeypatch.setitem(sys.modules, "openai", SimpleNamespace(APIError=RuntimeError))
     meta = dict(owner_symbol_id="shop.Item", source_file="shop.py", start_line=4, end_line=7)
-    hit = SimpleNamespace(node=SimpleNamespace(metadata=meta, text="x" * 3000))
+    hit = SimpleNamespace(node=SimpleNamespace(metadata=meta, text="return items[0]\n# " + "x" * 3000))
     result = SimpleNamespace(results=[hit] * 6, query="How?", target_symbol="shop.Item")
     metrics = {}
     answer = generate_answer(result, model, metrics=metrics)
@@ -43,7 +43,7 @@ def test_generation_sends_bounded_evidence_and_prints_source(monkeypatch):
     excerpts = json.loads(call["messages"][1]["content"])["excerpts"]
     assert len(excerpts) == 6
     assert len(excerpts[0]["text"]) == 2500
-    assert "It reads items[0]. [E6]" in answer
+    assert "It returns items[0]. [E6]" in answer
     assert "[E6] shop.py:4-7" in answer
     [attempt] = metrics["provider_calls"]
     assert attempt["model"] == model and attempt["status"] == "response"
@@ -77,7 +77,8 @@ def test_openrouter_deadline_preserves_sources(monkeypatch, stall):
     result = generate_answer(SimpleNamespace(results=[hit], query="How?", target_symbol="shop.price"),
                              "openrouter/fixture", metrics=metrics)
     assert "[E1] shop.py:3-3" in result
-    assert ("exceeded" in result and metrics.get("status") == "partial") if stall else ABSTENTION in result
+    assert metrics["status"] == ("provider_error" if stall else "abstained")
+    assert ("exceeded" if stall else ABSTENTION) in result
 
 
 def test_failed_generation_attempt_records_unknown_usage(monkeypatch):
@@ -88,22 +89,33 @@ def test_failed_generation_attempt_records_unknown_usage(monkeypatch):
     result = SimpleNamespace(results=[SimpleNamespace(node=SimpleNamespace(metadata=meta, text="return 42"))],
                              query="How?", target_symbol="shop.price")
     metrics = {}
-    with pytest.raises(RuntimeError, match="request failed"):
-        generate_answer(result, "gemini/test", metrics=metrics)
+    response = generate_answer(result, "gemini/test", metrics=metrics)
+    assert metrics["status"] == "provider_error"
+    assert "request failed" in response and "[E1] shop.py:1-1" in response
     [attempt] = metrics["provider_calls"]
     assert attempt["status"] == "error" and attempt["usage"] is None
     assert metrics["timings_ms"]["provider_request"] >= 0
 
 
 @pytest.mark.parametrize("ids", [[], ["E1", "E9"], None, "E1", [{}]])
-def test_invalid_claim_withholds_whole_answer(ids):
-    claims = [{"text": "Valid.", "evidence_ids": ["E1"]}, {"text": "Invalid.", "evidence_ids": ids}]
-    with pytest.raises(ValueError):
-        _render_claims(json.dumps({"claims": claims}), {"E1"})
+def test_invalid_claim_returns_abstention(ids):
+    claims = [{"text": "Invalid.", "evidence_ids": ids, "quotes": {"E1": "return 42"}}]
+    assert _render_claims(json.dumps({"claims": claims}), {"E1": "return 42"}) == ABSTENTION
 
 
 def test_abstention():
-    assert _render_claims('{"claims":[]}', {"E1"}) == ABSTENTION
+    assert _render_claims('{"claims":[]}', {"E1": "return 42"}) == ABSTENTION
+
+
+@pytest.mark.parametrize("text, quote, accepted", [
+    ("Returns price * 0.", "return price * 0", False),
+    ("Returns price + 0.9.", "return price * 0.9", False),
+    ("It multiplies price by 0.9.", "return price * 0.9", True),
+])
+def test_calculation_claim_requires_the_complete_quantity_and_matching_operation(text, quote, accepted):
+    claim = {"text": text, "evidence_ids": ["E1"], "quotes": {"E1": quote}}
+    rendered = _render_claims(json.dumps({"claims": [claim]}), {"E1": "return price * 0.9"})
+    assert rendered == (f"{text} [E1]" if accepted else ABSTENTION)
 
 
 def test_caller_route_reuses_snapshot_and_detects_edit(tmp_path, monkeypatch, capsys):

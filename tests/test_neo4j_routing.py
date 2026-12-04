@@ -1,10 +1,12 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
+import os
+import subprocess
 
 import pytest
 
 from codearchguard.cli import main
-from codearchguard.graph.neo4j_store import Neo4jStore
+from codearchguard.graph.neo4j_store import Neo4jStore, SnapshotNotFoundError
 from codearchguard.rag.prepared import prepare_repository
 
 
@@ -68,6 +70,62 @@ def test_impact_uses_persisted_scope_without_provider(tmp_path, monkeypatch, cap
     store.close.assert_called_once()
 
 
+def test_live_publication_keeps_previous_snapshot_after_interruption(tmp_path, monkeypatch, capsys):
+    uri = os.getenv("NEO4J_TEST_URI")
+    if not uri:
+        pytest.skip("Set NEO4J_TEST_URI to an isolated Neo4j 5 test database")
+    monkeypatch.setenv("CAG_NEO4J_URI", uri)
+    monkeypatch.setenv("NEO4J_USER", os.getenv("NEO4J_TEST_USER", "neo4j"))
+    monkeypatch.setenv("NEO4J_PASSWORD", os.getenv("NEO4J_TEST_PASSWORD", "password"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "cache"))
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    source = repo / "shop.py"
+    clean = "def price(): return 1\ndef total(): return price()\n"
+    source.write_text(clean, encoding="utf-8")
+    (repo / "test_shop.py").write_text(
+        "from shop import total\ndef test_total(): assert total() == 1\n", encoding="utf-8"
+    )
+    for args in (("init", "-q"), ("add", "."), ("-c", "user.email=test@example.test",
+                  "-c", "user.name=DocHop test", "commit", "-qm", "fixture")):
+        subprocess.run(("git", "-C", str(repo), *args), check=True)
+    main(["analyze", str(repo)])
+    calls = ["ask", str(repo), "Who calls price?"]
+    impact = ["impact", str(repo), "shop.price"]
+    main(calls)
+    main(impact)
+    output = capsys.readouterr().out
+    assert "shop.total (shop.py:2)" in output
+    assert "test_shop.py::test_total" in output
+
+    source.write_text(clean + "def another_total(): return price()\n", encoding="utf-8")
+    changed, _ = prepare_repository(repo)
+    assert changed.is_dirty
+    with pytest.raises(SystemExit):
+        main(calls)
+    with pytest.raises(SystemExit):
+        main(impact)
+    assert capsys.readouterr().err.count("No saved Neo4j graph matches") == 2
+
+    store = Neo4jStore(uri, os.environ["NEO4J_USER"], os.environ["NEO4J_PASSWORD"])
+    try:
+        with monkeypatch.context() as interruption:
+            interruption.setattr(store, "_save_role_labels", Mock(side_effect=RuntimeError("interrupted")))
+            with pytest.raises(RuntimeError, match="interrupted"):
+                store.save(changed)
+        with pytest.raises(SnapshotNotFoundError):
+            store.select_exact_snapshot(changed)
+        source.write_text(clean, encoding="utf-8")
+        main(calls)
+        assert "shop.total (shop.py:2)" in capsys.readouterr().out
+        source.write_text(clean + "def another_total(): return price()\n", encoding="utf-8")
+        store.save(changed)
+        main(calls)
+        assert "shop.another_total (shop.py:3)" in capsys.readouterr().out
+    finally:
+        store.close()
+
+
 def test_hybrid_uses_saved_scope_for_search_and_evidence(tmp_path, monkeypatch):
     from llama_index.core.embeddings import MockEmbedding
     from codearchguard.rag import answer, llama_embedder, graph_scoped_retriever as retrieval
@@ -86,9 +144,10 @@ def test_hybrid_uses_saved_scope_for_search_and_evidence(tmp_path, monkeypatch):
     model = MockEmbedding(embed_dim=3)
     monkeypatch.setattr(llama_embedder, "LlamaBGEEmbedder", lambda: SimpleNamespace(
         model=model, model_name="fixture", embed_documents=model.get_text_embedding_batch))
-    def check_result(result, _model):
+    def check_result(result, _model, *, claims_out, metrics):
         assert {hit.node.metadata["owner_symbol_id"] for hit in result.results} == {"shop.price"}
         assert result.blast_radius_symbols == {"shop.price"}
+        metrics["status"] = "answered"
         return "fixture answer"
     monkeypatch.setattr(answer, "generate_answer", check_result)
     details = {}

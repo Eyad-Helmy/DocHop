@@ -10,7 +10,7 @@ from codearchguard.models import SnapshotOptions
 from codearchguard.rag.answer import (
     ABSTENTION, EXCERPT_LIMIT, InvalidAnswerError, _saved_graph_query, configured_model, generate_answer,
 )
-from codearchguard.rag.evidence import check_snapshot, verify_hits
+from codearchguard.rag.evidence import check_snapshot, selection_metadata, verify_hits
 from codearchguard.rag.graph_scoped_retriever import DEFAULT_TOP_K, retrieve_global, retrieve_graph_scoped
 from codearchguard.rag.llama_embedder import LlamaBGEEmbedder
 from codearchguard.rag.llama_vector_index import hydrate_chunks
@@ -59,21 +59,27 @@ def compare_repository(repo: Path, symbol: str, question: str, top_k: int = DEFA
         sources = [
             dict(id=f"E{i}", chunk_id=hit.node.node_id, owner=hit.node.metadata["owner_symbol_id"],
                  file=hit.node.metadata["source_file"], start=hit.node.metadata["start_line"],
-                 end=hit.node.metadata["end_line"], excerpt=hit.node.text[:EXCERPT_LIMIT])
+                 end=hit.node.metadata["end_line"], excerpt=hit.node.text[:EXCERPT_LIMIT],
+                 **selection_metadata(result, hit))
             for i, hit in enumerate(result.results, 1)
         ]
         arm = dict(sources=sources, retrieval_ms=retrieval_ms, rejected_hits=ranked - len(sources),
                    status="retrieval_only", generation_ms=None, answer=None, claims=[])
         report["arms"][name] = arm
         if model is not None:
+            if not sources:
+                arm.update(status="abstained", answer=ABSTENTION)
+                continue
+            metrics = {}
             start = perf_counter()
             try:
-                arm["answer"] = generate_answer(result, model, claims_out=arm["claims"]) if sources else ABSTENTION
-                arm["status"] = "abstained" if arm["answer"].splitlines()[0] == ABSTENTION else "answered"
+                arm["answer"] = generate_answer(result, model, claims_out=arm["claims"], metrics=metrics)
+                arm["status"] = metrics["status"]
             except InvalidAnswerError as exc:
-                arm.update(status="invalid_answer", error=str(exc).splitlines()[0])
+                arm.update(status="invalid_answer", error=str(exc).partition("\n")[0])
             except RuntimeError as exc:
-                arm.update(status="provider_error", error=str(exc).splitlines()[0])
+                arm.update(status="provider_error", error=str(exc).partition("\n")[0])
             arm["generation_ms"] = round((perf_counter() - start) * 1000, 2)
+            arm["rejected_claims"] = metrics.get("rejected_claims", [])
     check_snapshot(repo, graph)
     return report

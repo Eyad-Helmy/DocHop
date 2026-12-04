@@ -11,6 +11,11 @@ def check_snapshot(repo, graph):
         raise ValueError("Repository changed during the question. Retry against the current checkout.")
 
 
+def selection_metadata(result, hit):
+    shared_state = getattr(result, "shared_state_chunk_id", None)
+    return {"selection": "shared_state"} if shared_state and hit.node.node_id == shared_state else {}
+
+
 def verify_hits(repo, graph, chunks, result):
     from codearchguard.rag.graph_scoped_retriever import _chunk_mentions_blast_symbol
 
@@ -33,7 +38,8 @@ def verify_hits(repo, graph, chunks, result):
                 or hit.node.text != chunk.text):
             continue
         if scope is not None and chunk.owner_symbol_id not in scope:
-            if chunk.source_type != "markdown" or not _chunk_mentions_blast_symbol(chunk.text, scope):
+            if not ((chunk.source_type == "markdown" and _chunk_mentions_blast_symbol(chunk.text, scope))
+                    or (chunk.source_type == "code" and selection_metadata(result, hit))):
                 continue
         path = (repo / chunk.source_file).resolve()
         if not path.is_relative_to(repo):

@@ -1,5 +1,60 @@
 # Phase 3 quality evaluation
 
+## Phase 4 entry run
+
+The December 5, 2026 decision was **no-go**. The release replay covered the 10 baseline and 6 frozen held-out questions. DocHop answered 4 of 16 fully, including two correct abstentions, and direct Gemma answered 9 of 16 on the same factual rubric. The held-out split was 1 of 6 versus 3 of 6. Full credit required the labeled repository facts or the expected abstention. Citation support was checked separately. A quote can locate a fact even when the answer omits the physical line number.
+
+| Scope | DocHop correct | Direct correct | DocHop median / p95 | Direct median / p95 | DocHop input + output | Direct input + output |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 3/10 | 6/10 | 1.467 s / 166.943 s | 0.648 s / 3.096 s | 5,181 | 36,093 |
+| Held-out | 1/6 | 3/6 | 1.312 s / 3.131 s | 0.638 s / 1.202 s | 4,790 | 27,476 |
+| Combined | 4/16 | 9/16 | 1.312 s / 166.943 s | 0.648 s / 3.096 s | 9,971 | 63,569 |
+| Questions that triggered DocHop generation | 2/13 | 7/13 | 1.846 s / 166.943 s | 0.572 s / 3.096 s | 9,971 | 62,313 |
+
+The paid OpenRouter model ID was `openrouter/google/gemma-4-26b-a4b-it` in both arms. OpenRouter reported $0.001098072 for DocHop and $0.0062205065 for direct prompting. The 13 and 16 application-level calls all returned responses and used zero retries. OpenRouter reported 8 and 108 cached input tokens respectively. Explicit billed-token counters were absent. The table uses the actual reported input and output counts from paid requests, including cached input. The 84.3% reduction across the full workload came with a 31 percentage point correctness drop. On the four questions both got right, the reduction was 55.0%.
+
+Direct prompting had the full Python and Markdown files for the small fixtures. A frozen topic-to-module rule gave it the correct full Flask module, `src/flask/helpers.py` or `src/flask/app.py`, with an 80,000-source-character cap. Both arms used the same quote and abstention instructions. Direct prompting reused an HTTPS client and capped output at 512 tokens. Production Ask applied its repository evidence and claim checks with its existing provider settings, which lack an explicit output-token cap. The model ID matched, while upstream hosting was left to OpenRouter routing.
+
+Both arms correctly abstained on the two missing-rationale questions. DocHop delivered no substantive answer in the 13 provider-backed requests, and its six held-out questions all lacked the labeled operation and target. Direct prompting earned full factual credit on the constructor questions, the discount calculation, the checkout caller and deadline, Flask dispatch, automatic OPTIONS, and the two abstentions. It missed both the sample discount-impact question and Flask flash storage. Five further direct answers were partial because they omitted required implementation facts, the runnable selector, or the exact behavior covered by the labels. Two of the 13 direct claims supplied a non-verbatim quote. The dispatch claim was factually correct and its quote failed the separate citation check.
+
+The median paired difference was 705 ms slower for Ask, with an exploratory 95% question-bootstrap interval from 224 ms faster to 1,579 ms slower. The paired correctness difference was −31.25 percentage points with an exploratory interval of −56.25 to −12.5 points. The intervals resample the 16 fixed question pairs and describe uncertainty within this small workload.
+
+```powershell
+$model = 'openrouter/google/gemma-4-26b-a4b-it'
+python -m evaluation.release_pair ask --model $model --output evaluation/release-ask.json
+python -m evaluation.release_pair direct --model $model --output evaluation/release-direct.json
+python -m evaluation.release_surfaces --ask evaluation/release-ask.json --output evaluation/release-surfaces.json
+```
+
+See the [DocHop responses and provider usage](release-ask.json) and [direct responses and context manifests](release-direct.json). The release runs use the pinned Flask fixture. The paired Ask run starts from an empty application cache, and the surface replay uses the production endpoints with the same paid provider.
+
+### Speed and surface parity
+
+Measurements are from a Windows laptop with an Intel Core i5-11400H and 8 GB RAM. Cold offline corpus preparation took 0.322 s for the 11-chunk sample, 0.198 s for the 9-chunk controlled fixture, and 6.957 s for 2,589 Flask chunks. The first ranked request spent 35.039 s importing the local embedding stack, and the first Flask retrieval spent 164.982 s preparing and searching its vectors. A fresh CLI sample query, including process startup, took 0.684 s.
+
+The [surface replay](release-surfaces.json) used the actual CLI command handler and loopback browser API. On the two graph questions, five browser repetitions each gave 173 ms median and 192 ms p95. The CLI and browser returned the same constructor facts and clarified the same sample discount question. For the 11 warm generated browser requests, the median was 1.236 s and p95 was 3.255 s. Warm CLI handler p95 was 5.300 s across 13 provider-backed requests after their browser counterparts. The cold Flask browser call took 168.867 s over HTTP and would exceed the browser's 90-second deadline. One browser response kept a partial claim on category filtering while the CLI and paired Ask abstained. HTTP timings exclude rendering.
+
+### Retrieval ablation
+
+This run uses the six symbol-supplied regression questions, three ranking repetitions, BGE-small with the same pinned revision, top five, and the same 2,500-character excerpt allowance. The five answerable questions determine recall and reciprocal rank. The four arms vary only the candidate pool and ranker. The production shared-state evidence slot is outside this ablation.
+
+| Candidate pool and ranker | Gold fragment recall | Mean reciprocal rank | Ranking median / p95 |
+| --- | ---: | ---: | ---: |
+| Global dense | 100% | 0.590 | 240 / 1,375 ms |
+| Global hybrid | 70% | 0.467 | 365 / 903 ms |
+| Graph-scoped dense | 90% | 0.690 | 31 / 186 ms |
+| Graph-scoped hybrid | 90% | 0.640 | 34 / 38 ms |
+
+All arms had zero rejected hits. Both scoped arms missed the reader in the Flask flash-storage case. Global dense retrieved every labeled fragment. In the [live four-way answer replay](release-ablation-live.json), each arm correctly abstained on missing rationale and gave zero fully correct answers on the five answerable questions. Global dense and scoped hybrid each returned one partial category-filter answer. Scoped hybrid correctly described which messages survive. The global dense claim said that the categories themselves are returned, which the default response does not do. The other two arms displayed no claims.
+
+```powershell
+python -m evaluation.release_surfaces --live-ablation-only --ask evaluation/release-ask.json --output evaluation/release-ablation-live.json
+```
+
+### Deployment checks
+
+The full local suite against Neo4j Community 5.26.34 passed 125 tests, including publication, exact reads, rejection of unpublished dirty edits, caller/impact/test-selector parity, and interrupted publication. The opt-in Flask BGE CLI/browser regression passed separately. The label checker verified all seven regression anchors, and pytest collected the labeled checkout selector. The new [Neo4j integration workflow](../.github/workflows/neo4j-integration.yml) installs the package in CI and runs the real-database checks. The hosted clean-install job remains unverified from this checkout.
+
 ## Question-only Ask baseline
 
 The [saved baseline](ask-baseline.json) records ten questions through the same `ask_repository` service used by the CLI and browser. The first four use `tests/fixtures/sample_repo`. The other six reuse `cases.json` across the controlled fixture and pinned Flask. Every request starts without a selected symbol. The hand-labeled answers and source spans stay in the report alongside the observed responses so false negatives remain visible.
@@ -51,6 +106,73 @@ Use `--flask PATH` for a separate clean checkout of Flask at `49943b5a94413a5307
 
 Both arms use the same resolved symbol in the generation prompt, repository fingerprint, embedding model, top-k, excerpt limit and model configuration. Only hybrid applies a graph scope and combines vector search with BM25. The report retains each arm's ranked, verified excerpts, answer, validated claims and verbatim quotes. Read the quotes to judge whether each claim actually follows from its source.
 
-Gold labels in `cases.json` identify a file and a source fragment. Recall measures the fraction of required fragments present in the excerpts available to the model. Reciprocal rank is one divided by the rank of the first excerpt containing a required fragment, or zero on a miss. The summary averages these scores across the five answerable cases. The missing-decision question is scored on abstention. Provider errors and rejected answers have separate statuses. Neither counts as a correct abstention.
+For generated answers, `answered` means every proposed claim passed the local checks and at least one survived. A `partial` answer keeps the surviving claims and their citations. An empty claims list or a list with no surviving claims yields `abstained`. A timeout yields `provider_error` and keeps the checked excerpts available. When a compound Ask retains a structural answer, its overall status can be `partial` with `explanation_status` set to `provider_error`.
+
+The checks match source spans and verbatim quotes, then compare claim terms, numeric literals, units and arithmetic operators with the cited material. Wording and quantities can match even when the claim reverses a relationship. A sound paraphrase or a calculation such as inferring a 10 percent discount from `price * 0.9` can also be withheld. Review the surviving claims alongside their excerpts when assessing accuracy.
+
+Gold labels in `cases.json` identify a file and a source fragment. Recall measures the fraction of required fragments present in the excerpts available to the model. Reciprocal rank is one divided by the rank of the first excerpt containing a required fragment, or zero on a miss. The summary averages these scores across the five answerable cases. The evaluator scores definitive answer and abstention decisions against the case label. Partial results, malformed responses and provider failures have an unscored abstention decision.
 
 Embedding preparation happens once per pair before either retrieval timer starts. Retrieval timing includes query-time index construction and ranking. Generation timing measures the answer-service call. Treat single-run latency as observational. Inspect both columns for misses, unsupported interpretations and differences between global and scoped evidence. A cross-function Flask question can require a reader outside the writer's graph scope.
+
+**Step 7 handoff.** Replay the discount cases through CLI and browser Ask on the same snapshot. Compare the visible claims, citations, source excerpts and recorded statuses with the offline cases in [the comparison tests](../tests/test_quality_comparison.py).
+
+## Flask browser rehearsal
+
+From the DocHop checkout, start the presentation server with the project Python and the locally installed BGE weights.
+
+```powershell
+python -m evaluation.browser_latency --serve
+```
+
+Open the loopback URL printed by the server, select **Pallets Flask**, and open **3. Graph-Scoped vs. Global RAG**. Leave **Symbol (optional)** empty. In **Ask repository**, ask `Who calls flash?`, then `Which session entry does flash write, and which helper removes that entry when loading messages?`. The first uses the local graph. The second searches all Flask chunks with BGE. The offline completion double quotes the write and removal only when the retrieved excerpts contain them. Other generated questions receive an empty claims list. This mode makes zero live completion calls.
+
+The presentation command reuses the DocHop SQLite database in `%TEMP%\dochop-offline-browser-demo` across launches. BGE weights are installed separately. To reproduce a cold application run, the command below starts a fresh process, creates its own empty temporary DocHop cache, replays the browser endpoints, and saves the detailed trace.
+
+```powershell
+python -m evaluation.browser_latency --output "$env:TEMP/dochop-browser-replay.json"
+```
+
+### Measured latency
+
+Each run started with installed model weights and an empty DocHop database. The client fetched the real UI and issued its sample and Flask analyze/default-symbol requests in sequence, then posted six caller questions and two storage questions. HTTP timings include reading and decoding the full response. Browser click-to-display and live-provider generation latency were unmeasured. The server Ask timer begins after active repository selection. Background startup overlaps repository loading and early requests.
+
+| Operation or stage | Before | Final |
+| --- | ---: | ---: |
+| Harness start to Flask ready, including default-symbol responses | 15.705 s | 8.445 s |
+| Flask analyze HTTP / cold repository preparation | 13.727 s / 12.619 s | 7.364 s / 7.186 s |
+| Caller first, HTTP / server | 1.388 s / 0.940 s | 0.229 s / 0.227 s |
+| Caller repeat, median of five, HTTP / server | 1.485 s / 1.095 s | 0.236 s / 0.235 s |
+| Caller repeat, median preparation / graph lookup | 740 ms / 1.38 ms | 114 ms / 1.17 ms |
+| Storage first, HTTP / server | 325.710 s / 325.412 s | 172.877 s / 172.869 s |
+| Storage repeat, HTTP / server | 1.608 s / 1.483 s | 0.345 s / 0.342 s |
+
+The five caller repeats took 1,250, 1,468, 2,429, 3,314 and 1,485 ms before the change. The final repeats took 230, 236, 234, 237 and 258 ms. Caller requests used graph lookup throughout and skipped model startup, vector retrieval and generation.
+
+| Storage request stage | Before first | Before repeat | Final first | Final repeat |
+| --- | ---: | ---: | ---: | ---: |
+| Request preparation | 523 ms | 302 ms | 122 ms | 84 ms |
+| Model import wait + initialization on request | 93.007 s | 0.24 ms | 6.297 s | 0.02 ms |
+| Retrieval, including any index build | 231.276 s | 970 ms | 166.243 s | 77 ms |
+| Generation, including completion double and claim checks | 14.67 ms | 0.78 ms | 1.74 ms | 0.47 ms |
+
+Across the entire startup, BGE import / initialization took 119.242 s / 1.172 s before and 15.581 s / 0.461 s after. Cold document embedding took 228.854 s before and 164.829 s after. These are individual observations on a Windows laptop with an i5-11400H and 8 GB RAM. Machine load differed. The change removes two directly observed operations. Active repository selection fell from hundreds of milliseconds to under 0.03 ms per Ask, and the warm vector search reused the validated index. In the intermediate run, rebuilding it took 1.735 s of a 2.156 s warm request. The final repeat performed zero builds and still ranked the question and verified the evidence. [Per-request timings, stage traces and evidence](browser-latency.json)
+
+### Answer and freshness checks
+
+The question-only run used Flask commit `49943b5a94413a530761350f04e896f76e8d620e`, default Jedi resolution, local graph reads and BGE-small-en-v1.5. The caller answer listed ten static call sites and included the coverage warning. The storage answer cited `session["_flashes"] = flashes` in `flash` (`src/flask/helpers.py:350`, E1) and `session.pop("_flashes")` in `get_flashed_messages` (line 393, E3). CLI and browser returned the same answer text and source locations.
+
+The discount replay checked all four handoff outcomes. `answered` kept the supported claim and citation. `partial` kept that claim and withheld the unsupported one. `abstained` kept no claims. `provider_error` kept the verified excerpts after a simulated timeout. The browser exposes the status and expandable excerpts. The CLI prints the cited answer and adds full verified excerpts on provider failure.
+
+Two different questions about the same prepared test repository reused one dense index. Changing a source file while preserving its byte length and modification time produced a new fingerprint and replaced the old evidence. The same kind of edit through the HTTP graph route refreshed the caller, source snippet and comparison excerpts. [CLI/browser parity tests](../tests/test_quality_comparison.py) · [Freshness tests](../tests/test_phase3_workflow.py)
+
+The final offline suite passed 124 tests, including the opt-in real-BGE Flask replay. The live Neo4j integration test skipped because no test database was configured.
+
+**Step 8 handoff.** Use the presentation command above with the populated demo cache. In a fresh process the page responded in 0.252 s, the first caller question took 0.245 s, the first storage question took 17.304 s and its repeat took 0.367 s over HTTP. The first storage request overlapped background model and provider-library imports. From an empty DocHop cache, embedding the corpus took the storage request past the UI's 90 s limit. To prepare another machine before presenting, replay once from a new demo cache path, then serve that same path.
+
+```powershell
+$demoCache = Join-Path $env:TEMP "dochop-flask-rehearsal"
+python -m evaluation.browser_latency --cache "$demoCache" --output "$env:TEMP/dochop-rehearsal.json"
+python -m evaluation.browser_latency --serve --cache "$demoCache"
+```
+
+Use the saved HTTP numbers for local processing claims. For a slide about click-to-display time, measure actual browser rendering. A live-provider timing needs a named model and call budget.

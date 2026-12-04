@@ -60,6 +60,8 @@ def _scope(graph, start_symbol, max_hops, include_containers, *, upstream):
             # dependency contributes context without expanding its siblings.
             if upstream and (edge.src == start_symbol or graph.nodes[edge.src].kind == NodeKind.CLASS):
                 neighbors[edge.src].add(edge.dst)
+            elif not upstream and edge.src == start_symbol and graph.nodes[edge.src].kind == NodeKind.MODULE:
+                neighbors[edge.src].add(edge.dst)
         elif upstream and edge.kind in IMPACT_EDGES:
             neighbors[edge.dst].add(edge.src)
         elif not upstream and edge.kind in EXPLANATION_EDGES:

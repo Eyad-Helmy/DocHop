@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from codearchguard.analysis.dependencies import direct_callers
 from codearchguard.analysis.test_selection import targeted_tests
-from codearchguard.rag.answer import ABSTENTION, EXCERPT_LIMIT, NO_EVIDENCE, InvalidAnswerError, ask_repository
+from codearchguard.rag.answer import EXCERPT_LIMIT, InvalidAnswerError, ask_repository
 from codearchguard.rag.router import QueryClarification
 from codearchguard.rag.prepared import prepare_repository
 from codearchguard.rag.router import plan_query
@@ -32,6 +32,12 @@ def evidence_scores(sources, gold):
     first = next((rank for rank, labels in enumerate(matches, 1) if labels), None)
     return {"recall": len({i for labels in matches for i in labels}) / len(gold),
             "reciprocal_rank": 1 / first if first else 0.0}
+
+
+def abstention_correct(status, expected):
+    if expected is None or status not in {"answered", "abstained", "no_evidence"}:
+        return None
+    return (status in {"abstained", "no_evidence"}) == expected
 
 
 def validate_flask(path):
@@ -74,10 +80,7 @@ def evaluate(flask, cases, top_k, embedder, retrieval_only):
                     expected_abstention=case.get("expect_abstention", False))
         for arm in item["arms"].values():
             arm["scores"] = evidence_scores(arm["sources"], case["gold"])
-            arm["abstention_correct"] = (
-                (arm["status"] == "abstained") == item["expected_abstention"]
-                if arm["status"] in {"answered", "abstained"} else None
-            )
+            arm["abstention_correct"] = abstention_correct(arm["status"], item["expected_abstention"])
         if "caller" in case:
             graph, _ = prepare_repository(repo)
             callers = sorted({caller for caller, _ in direct_callers(graph, case["symbol"])})
@@ -91,7 +94,7 @@ def evaluate(flask, cases, top_k, embedder, retrieval_only):
     for name in results[0]["arms"]:
         arms = [case["arms"][name] for case in results]
         scores = [arm["scores"] for arm in arms if arm["scores"] is not None]
-        summary[name] = {metric: sum(s[metric] for s in scores) / len(scores)
+        summary[name] = {metric: sum(s[metric] for s in scores) / len(scores) if scores else None
                          for metric in ("recall", "reciprocal_rank")}
         summary[name]["scored_questions"] = len(scores)
         decisions = [arm["abstention_correct"] for arm in arms if arm["abstention_correct"] is not None]
@@ -157,6 +160,8 @@ def evaluate_ask(flask, cases, top_k=None, *, live=False):
             name = case["repo"]
             details, metrics = {}, {}
             answer, error = None, None
+            claims = []
+            explanation_status = None
             started = perf_counter()
             try:
                 answer = ask_repository(repos[name], None, case["question"], top_k=top_k,
@@ -167,8 +172,9 @@ def evaluate_ask(flask, cases, top_k=None, *, live=False):
                 status = "invalid_answer" if isinstance(exc, InvalidAnswerError) else "error"
                 error = _error(exc)
             else:
-                status = metrics.get("status", {ABSTENTION: "abstained", NO_EVIDENCE: "no_evidence"}.get(
-                    answer.partition("\n")[0], "answered"))
+                status = metrics["status"]
+                claims = metrics.get("claims", [])
+                explanation_status = metrics.get("explanation_status")
             total_ms = _elapsed_ms(started)
             timings = metrics.get("timings_ms", {})
             calls = metrics.get("provider_calls", [])
@@ -180,6 +186,7 @@ def evaluate_ask(flask, cases, top_k=None, *, live=False):
             expected = case["expected"] if "expected" in case else {
                 key: case[key] for key in ("symbol", "gold", "expect_abstention", "caller", "test") if key in case
             }
+            expected_abstention = expected.get("expect_abstention", False) if expected else None
             report["cases"].append({
                 "case": case["id"],
                 "repository": name,
@@ -192,9 +199,14 @@ def evaluate_ask(flask, cases, top_k=None, *, live=False):
                 "snapshot": snapshot,
                 "revision": details.get("commit"),
                 "status": status,
+                "explanation_status": explanation_status,
                 "answer": answer,
                 "error": error,
                 "evidence": metrics.get("evidence", []),
+                "abstention_correct": abstention_correct(status, expected_abstention),
+                "claims": claims,
+                "rejected_claims": metrics.get("rejected_claims", []),
+                "raw_model_output": metrics.get("raw_answer"),
                 "test_selectors": details.get("test_selectors", []),
                 "elapsed_ms": total_ms,
                 "timings_ms": timings,

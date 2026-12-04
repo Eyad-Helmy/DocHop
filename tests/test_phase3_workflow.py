@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -12,7 +13,7 @@ from http.server import ThreadingHTTPServer
 import pytest
 
 from codearchguard.analysis.test_selection import targeted_tests
-from codearchguard.rag.answer import _render_claims
+from codearchguard.rag.answer import ABSTENTION, _render_claims
 from codearchguard.rag.evidence import check_snapshot, verify_hits
 from codearchguard.rag.graph_scoped_retriever import compute_graph_blast_radius
 from codearchguard.rag.prepared import prepare_repository
@@ -60,8 +61,40 @@ def test_evidence_validation_and_snapshot_change(tmp_path, monkeypatch):
 
 def test_wrong_quote_fails_even_with_real_evidence_id():
     claim = {"text": "Returns 99.", "evidence_ids": ["E1"], "quotes": {"E1": "return 99"}}
-    with pytest.raises(ValueError, match="quote"):
-        _render_claims(json.dumps({"claims": [claim]}), {"E1"}, {"E1": "return 42"})
+    assert _render_claims(json.dumps({"claims": [claim]}), {"E1": "return 42"}) == ABSTENTION
+
+
+def test_selected_ask_keeps_complementary_shared_state_access(tmp_path, monkeypatch):
+    from llama_index.core.embeddings import MockEmbedding
+    from codearchguard.rag import answer, llama_embedder
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "cache"))
+    monkeypatch.setenv("CAG_NEO4J_URI", "")
+    monkeypatch.setattr(answer, "configured_model", lambda: "fixture")
+    def generate_explanation(*_, claims_out, metrics):
+        metrics["status"] = "answered"
+        return "Fixture explanation"
+
+    monkeypatch.setattr(answer, "generate_answer", generate_explanation)
+    embedding = MockEmbedding(embed_dim=3)
+    monkeypatch.setattr(llama_embedder, "LlamaBGEEmbedder", lambda: SimpleNamespace(
+        model_name="fixture", model=embedding, embed_documents=embedding.get_text_embedding_batch,
+    ))
+    (tmp_path / "queueing.py").write_text(
+        'pending = {}\nbackup = {}\n'
+        'def publish(value):\n    pending["message"] = value\n'
+        'def consume():\n    return pending.pop("message")\n'
+        'def restore():\n    return backup.pop("message")\n',
+        encoding="utf-8",
+    )
+    details = {}
+    answer.ask_repository(tmp_path, "queueing.publish", "Which key is stored by publish and later removed?",
+                          top_k=2, details=details)
+    writer, reader = details["sources"]
+    assert 'pending["message"] = value' in writer["excerpt"]
+    assert 'pending.pop("message")' in reader["excerpt"]
+    assert reader["selection"] == "shared_state"
 
 
 def test_browser_question_uses_shared_router(tmp_path, monkeypatch, capsys):
@@ -75,7 +108,7 @@ def test_browser_question_uses_shared_router(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "cache"))
     from llama_index.core.embeddings import MockEmbedding
     from codearchguard.models import SnapshotOptions
-    from codearchguard.rag import answer, comparison
+    from codearchguard.rag import answer, comparison, prepared
 
     model = MockEmbedding(embed_dim=3)
     embedder = SimpleNamespace(model=model, model_name="fixture", model_revision="1",
@@ -85,7 +118,11 @@ def test_browser_question_uses_shared_router(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(ui.ENGINE, "try_get_bge_embedder", preview_model)
     monkeypatch.setattr(comparison, "LlamaBGEEmbedder", lambda: embedder)
     monkeypatch.setattr(comparison, "configured_model", lambda: "fixture")
-    monkeypatch.setattr(comparison, "generate_answer", Mock(return_value="fixture answer"))
+    def generate_comparison(*_, claims_out, metrics):
+        metrics["status"] = "answered"
+        return "fixture answer"
+
+    monkeypatch.setattr(comparison, "generate_answer", generate_comparison)
     provider = Mock(side_effect=AssertionError("A graph question must not configure a provider"))
     monkeypatch.setattr(answer, "configured_model", provider)
     entry = ui.ENGINE.load_repository(str(tmp_path))
@@ -96,16 +133,31 @@ def test_browser_question_uses_shared_router(tmp_path, monkeypatch, capsys):
             url = f"http://127.0.0.1:{server.server_port}/api/ask"
             body = json.dumps({"repo": entry.rel_or_display_path, "question": "Who calls price?"}).encode()
             request = Request(url, data=body, headers={"Content-Type": "application/json"})
-            with urlopen(request, timeout=15) as response:
-                result = json.load(response)
+            with monkeypatch.context() as guard:
+                open_cache = Mock(side_effect=AssertionError("Warm browser Ask should reuse the active graph"))
+                refresh = Mock(side_effect=AssertionError("Ask validates its own snapshot"))
+                guard.setattr(prepared, "_database", open_cache)
+                guard.setattr(ui.ENGINE, "load_repository", refresh)
+                with urlopen(request, timeout=15) as response:
+                    result = json.load(response)
+                open_cache.assert_not_called()
+                refresh.assert_not_called()
             assert result["route"] == "graph" and result["target"] == "shop.price"
             assert result["snapshot"] == entry.graph.content_fingerprint
             assert "shop.total (shop.py:2)" in result["answer"]
 
-            (tmp_path / "shop.py").write_text("def price(): return 2\ndef cart(): return price()\n")
+            source = tmp_path / "shop.py"
+            original = source.read_bytes()
+            original_stat = source.stat()
+            source.write_bytes(original.replace(b"return 1", b"return 2").replace(b"total", b"order"))
+            os.utime(source, ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns))
+            assert source.stat().st_size == original_stat.st_size
+            assert source.stat().st_mtime_ns == original_stat.st_mtime_ns
             with urlopen(request, timeout=15) as response:
                 updated = json.load(response)
-            assert updated["snapshot"] != result["snapshot"] and "shop.cart (shop.py:2)" in updated["answer"]
+            assert updated["snapshot"] != result["snapshot"] and "shop.order (shop.py:2)" in updated["answer"]
+            assert "shop.total" not in updated["answer"]
+            assert [item["symbol"] for item in updated["sources"]] == ["shop.order"]
             assert ui.ENGINE.get_active_entry().graph.content_fingerprint == updated["snapshot"]
             assert "return 2" in ui.ENGINE.get_symbol_details("shop.price")["code_snippet"]
             payload = {"repo": entry.rel_or_display_path, "question": "How?", "symbol": "price", "top_k": 4}
@@ -191,6 +243,22 @@ def test_mixed_impact_preserves_facts_and_only_asks_provider_for_adr(tmp_path, m
     assert "Explanation unavailable" in partial and partial_metrics["status"] == "partial"
     completion.assert_called_once()
 
+    async def timeout(*_):
+        raise TimeoutError
+
+    monkeypatch.setattr(answer, "configured_model", lambda: "openrouter/test")
+    monkeypatch.setattr(answer, "_openrouter_answer", timeout)
+    timeout_details, timeout_metrics = {}, {}
+    timed_out = answer.ask_repository(fixture, None, question, details=timeout_details, metrics=timeout_metrics,
+                                      top_k=20)
+    assert timed_out.startswith(result.partition("\n\nExplanation\n")[0])
+    assert "exceeded the request deadline" in timed_out
+    assert "Checkout must finish within 200 ms." not in timed_out
+    for payload in (timeout_details, timeout_metrics):
+        assert payload["status"] == "partial" and payload["explanation_status"] == "provider_error"
+        assert payload["claims"] == []
+    assert {source["id"][0] for source in timeout_details["sources"]} == {"G", "E"}
+
 
 def test_hybrid_answer_cites_adr_and_selects_only_relevant_test(tmp_path, monkeypatch):
     from llama_index.core.embeddings import MockEmbedding
@@ -234,3 +302,61 @@ def test_hybrid_answer_cites_adr_and_selects_only_relevant_test(tmp_path, monkey
     monkeypatch.setitem(sys.modules, "litellm", SimpleNamespace(completion=edit_during_generation))
     with pytest.raises(ValueError, match="Repository changed during the question"):
         answer.ask_repository(tmp_path, "billing.price", "Which checkout constraint applies?", top_k=12)
+
+
+def test_global_ask_reuses_index_across_questions_and_invalidates_edited_evidence(tmp_path, monkeypatch):
+    import llama_index.core
+    from llama_index.core.embeddings import MockEmbedding
+    from codearchguard.rag import answer, llama_embedder
+
+    repo = tmp_path / "shop"
+    repo.mkdir()
+    source = repo / "billing.py"
+    source.write_bytes(b"def amount():\n    return 42\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "cache"))
+    monkeypatch.setenv("CAG_NEO4J_URI", "")
+    monkeypatch.setattr(answer, "configured_model", lambda: "gemini/fixture")
+    model = MockEmbedding(embed_dim=3)
+    embedder = SimpleNamespace(model_name="fixture", model_revision="1", model=model,
+                               embed_documents=model.get_text_embedding_batch)
+    monkeypatch.setattr(llama_embedder, "LlamaBGEEmbedder", lambda: embedder)
+    construct_index = Mock(wraps=llama_index.core.VectorStoreIndex)
+    monkeypatch.setattr(llama_index.core, "VectorStoreIndex", construct_index)
+
+    def complete(**kwargs):
+        prompt = json.loads(kwargs["messages"][1]["content"])
+        [excerpt] = prompt["excerpts"]
+        quote = excerpt["text"].splitlines()[-1].strip()
+        ref = excerpt["id"]
+        claim = dict(text=quote, evidence_ids=[ref], quotes={ref: quote})
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
+            content=json.dumps({"claims": [claim]})))])
+
+    completion = Mock(side_effect=complete)
+    monkeypatch.setitem(sys.modules, "litellm", SimpleNamespace(completion=completion))
+
+    active_snapshot = prepare_repository(repo)
+
+    def ask(question, expected_quote):
+        details = {}
+        response = answer.ask_repository(repo, None, question, details=details, prepared_snapshot=active_snapshot)
+        assert details["route"] == "vector" and details["status"] == "answered"
+        [evidence] = details["sources"]
+        assert expected_quote in evidence["excerpt"]
+        assert f"{expected_quote} [{evidence['id']}]" in response
+        assert json.loads(completion.call_args.kwargs["messages"][1]["content"])["question"] == question
+        return details
+
+    initial = ask("How is pricing determined?", "return 42")
+    warm = ask("What price is returned?", "return 42")
+    assert warm["snapshot"] == initial["snapshot"] and warm["sources"] == initial["sources"]
+    construct_index.assert_called_once()
+
+    original = source.stat()
+    source.write_bytes(b"def amount():\n    return 99\n")
+    os.utime(source, ns=(original.st_atime_ns, original.st_mtime_ns))
+    updated = ask("What price is returned?", "return 99")
+    assert updated["snapshot"] != initial["snapshot"]
+    assert "return 42" not in updated["sources"][0]["excerpt"]
+    assert construct_index.call_count == 2

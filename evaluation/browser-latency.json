@@ -1,0 +1,2756 @@
+{
+  "workload": "Browser HTTP replay with a fresh process and empty application cache per phase",
+  "timing_origin": "In-process benchmark clock before server import. Excludes interpreter boot and browser rendering.",
+  "stage_span_columns": [
+    "stage",
+    "thread",
+    "start_ms",
+    "end_ms"
+  ],
+  "stage_note": "Spans can nest or run concurrently. Server Ask elapsed_ms starts after active repository selection.",
+  "fixture_commit": "49943b5a94413a530761350f04e896f76e8d620e",
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "embedding_revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+  "browser_ask_deadline_ms": 90000,
+  "before": {
+    "python": "3.14.0",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "source_digest": {
+      "ui-2.py": "ef2bb01faed2beab8fabda102f18ed6eadd9d23888ecc5db5f899e5d9923488e",
+      "answer.py": "8c2ff8ad5291da5a7b10c9be2aaf8cd3fc8337ec6ff39b872f9f79b00c331f2e"
+    },
+    "ui_import_ms": 86.98,
+    "server_start_ms": 454.48,
+    "server_socket_ready_ms": 477.74,
+    "page": {
+      "path": "/",
+      "status": 200,
+      "bytes": 80338,
+      "start_ms": 477.99,
+      "headers_ms": 482.76,
+      "body_read_ms": 483.04,
+      "end_ms": 483.06,
+      "total_ms": 5.07
+    },
+    "loads": [
+      {
+        "http": {
+          "path": "/api/analyze?repo=tests%2Ffixtures%2Fsample_repo",
+          "status": 200,
+          "bytes": 12337,
+          "start_ms": 483.14,
+          "headers_ms": 1267.09,
+          "body_read_ms": 1267.39,
+          "end_ms": 1267.59,
+          "total_ms": 784.45
+        },
+        "overview": {
+          "repo_path": "tests/fixtures/sample_repo",
+          "snapshot": "8a7c43877424d11e91b2c2bb0658fc9f84717a09bcf65e998631397f7a60d9f7",
+          "load_time_ms": 781.5,
+          "default_symbol": "shop.models.Item"
+        },
+        "default_symbol_http": {
+          "path": "/api/symbol?id=shop.models.Item",
+          "status": 200,
+          "bytes": 402,
+          "start_ms": 1267.65,
+          "headers_ms": 1549.3,
+          "body_read_ms": 1549.4,
+          "end_ms": 1549.44,
+          "total_ms": 281.79
+        }
+      },
+      {
+        "http": {
+          "path": "/api/analyze?repo=tests%5Cfixtures%5Cflask",
+          "status": 200,
+          "bytes": 2753713,
+          "start_ms": 1549.52,
+          "headers_ms": 15216.82,
+          "body_read_ms": 15245.28,
+          "end_ms": 15276.55,
+          "total_ms": 13727.03
+        },
+        "overview": {
+          "repo_path": "tests/fixtures/flask",
+          "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+          "load_time_ms": 13513.7,
+          "default_symbol": "flask.app.Flask.wsgi_app"
+        },
+        "default_symbol_http": {
+          "path": "/api/symbol?id=flask.app.Flask.wsgi_app",
+          "status": 200,
+          "bytes": 3613,
+          "start_ms": 15277.0,
+          "headers_ms": 15704.75,
+          "body_read_ms": 15705.08,
+          "end_ms": 15705.17,
+          "total_ms": 428.17
+        }
+      }
+    ],
+    "ready_to_ask_ms": 15705.2,
+    "local_completion_calls": [
+      {
+        "at_ms": 352421.34,
+        "claim_count": 2
+      },
+      {
+        "at_ms": 354264.23,
+        "claim_count": 2
+      }
+    ],
+    "live_completion_calls": 0,
+    "blocked_network_events": [],
+    "raw_report_file": "dochop-browser-latency-before.json",
+    "stage_spans": [
+      [
+        "startup_warmup",
+        "Thread-2 (_warm_ranked_ask)",
+        478.22,
+        163213.35
+      ],
+      [
+        "load_repository",
+        "Thread-4 (process_request_thread)",
+        484.71,
+        1266.25
+      ],
+      [
+        "load_preparation",
+        "Thread-4 (process_request_thread)",
+        485.74,
+        1265.23
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-4 (process_request_thread)",
+        486.16,
+        956.26
+      ],
+      [
+        "import_codearchguard.rag.llama_embedder",
+        "Thread-2 (_warm_ranked_ask)",
+        520.36,
+        119761.99
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-4 (process_request_thread)",
+        1138.52,
+        1140.07
+      ],
+      [
+        "preparation_git",
+        "Thread-4 (process_request_thread)",
+        1140.08,
+        1259.08
+      ],
+      [
+        "serialize_repo_overview",
+        "Thread-4 (process_request_thread)",
+        1266.26,
+        1266.44
+      ],
+      [
+        "get_active_entry",
+        "Thread-13 (process_request_thread)",
+        1270.94,
+        1422.48
+      ],
+      [
+        "load_repository",
+        "Thread-13 (process_request_thread)",
+        1270.96,
+        1422.47
+      ],
+      [
+        "load_preparation",
+        "Thread-13 (process_request_thread)",
+        1271.55,
+        1422.47
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-13 (process_request_thread)",
+        1271.75,
+        1275.21
+      ],
+      [
+        "preparation_git",
+        "Thread-13 (process_request_thread)",
+        1275.23,
+        1422.45
+      ],
+      [
+        "verification_fingerprint",
+        "Thread-13 (process_request_thread)",
+        1422.98,
+        1425.21
+      ],
+      [
+        "verification_git",
+        "Thread-13 (process_request_thread)",
+        1425.22,
+        1548.81
+      ],
+      [
+        "load_repository",
+        "Thread-22 (process_request_thread)",
+        1562.79,
+        15079.67
+      ],
+      [
+        "load_preparation",
+        "Thread-22 (process_request_thread)",
+        1563.11,
+        14182.15
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-22 (process_request_thread)",
+        1563.22,
+        1705.35
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-22 (process_request_thread)",
+        13712.67,
+        13848.29
+      ],
+      [
+        "preparation_git",
+        "Thread-22 (process_request_thread)",
+        13848.31,
+        14027.05
+      ],
+      [
+        "serialize_repo_overview",
+        "Thread-22 (process_request_thread)",
+        15079.74,
+        15167.2
+      ],
+      [
+        "get_active_entry",
+        "Thread-32 (process_request_thread)",
+        15280.89,
+        15464.79
+      ],
+      [
+        "load_repository",
+        "Thread-32 (process_request_thread)",
+        15280.91,
+        15464.79
+      ],
+      [
+        "load_preparation",
+        "Thread-32 (process_request_thread)",
+        15282.68,
+        15464.78
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-32 (process_request_thread)",
+        15283.04,
+        15361.31
+      ],
+      [
+        "preparation_git",
+        "Thread-32 (process_request_thread)",
+        15361.32,
+        15464.77
+      ],
+      [
+        "verification_fingerprint",
+        "Thread-32 (process_request_thread)",
+        15465.74,
+        15546.64
+      ],
+      [
+        "verification_git",
+        "Thread-32 (process_request_thread)",
+        15546.67,
+        15703.03
+      ],
+      [
+        "get_active_entry",
+        "Thread-41 (process_request_thread)",
+        15708.59,
+        16149.86
+      ],
+      [
+        "load_repository",
+        "Thread-41 (process_request_thread)",
+        15708.61,
+        16149.86
+      ],
+      [
+        "load_preparation",
+        "Thread-41 (process_request_thread)",
+        15709.79,
+        16149.84
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-41 (process_request_thread)",
+        15710.5,
+        15862.82
+      ],
+      [
+        "preparation_git",
+        "Thread-41 (process_request_thread)",
+        15862.84,
+        16149.8
+      ],
+      [
+        "ask_preparation",
+        "Thread-41 (process_request_thread)",
+        16150.65,
+        16568.2
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-41 (process_request_thread)",
+        16151.06,
+        16262.01
+      ],
+      [
+        "preparation_git",
+        "Thread-41 (process_request_thread)",
+        16348.6,
+        16474.36
+      ],
+      [
+        "check_snapshot",
+        "Thread-41 (process_request_thread)",
+        16582.2,
+        17084.12
+      ],
+      [
+        "verification_fingerprint",
+        "Thread-41 (process_request_thread)",
+        16582.23,
+        16717.39
+      ],
+      [
+        "verification_git",
+        "Thread-41 (process_request_thread)",
+        16717.42,
+        17084.09
+      ],
+      [
+        "get_active_entry",
+        "Thread-54 (process_request_thread)",
+        17095.96,
+        17366.33
+      ],
+      [
+        "load_repository",
+        "Thread-54 (process_request_thread)",
+        17095.98,
+        17366.32
+      ],
+      [
+        "load_preparation",
+        "Thread-54 (process_request_thread)",
+        17096.5,
+        17366.3
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-54 (process_request_thread)",
+        17096.81,
+        17179.29
+      ],
+      [
+        "preparation_git",
+        "Thread-54 (process_request_thread)",
+        17179.32,
+        17366.27
+      ],
+      [
+        "ask_preparation",
+        "Thread-54 (process_request_thread)",
+        17367.09,
+        18053.73
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-54 (process_request_thread)",
+        17367.4,
+        17481.63
+      ],
+      [
+        "preparation_git",
+        "Thread-54 (process_request_thread)",
+        17615.02,
+        17920.59
+      ],
+      [
+        "check_snapshot",
+        "Thread-54 (process_request_thread)",
+        18065.29,
+        18331.59
+      ],
+      [
+        "verification_fingerprint",
+        "Thread-54 (process_request_thread)",
+        18065.3,
+        18149.44
+      ],
+      [
+        "verification_git",
+        "Thread-54 (process_request_thread)",
+        18149.47,
+        18331.56
+      ],
+      [
+        "get_active_entry",
+        "Thread-67 (process_request_thread)",
+        18346.16,
+        18713.91
+      ],
+      [
+        "load_repository",
+        "Thread-67 (process_request_thread)",
+        18346.19,
+        18713.9
+      ],
+      [
+        "load_preparation",
+        "Thread-67 (process_request_thread)",
+        18347.09,
+        18713.89
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-67 (process_request_thread)",
+        18347.69,
+        18483.4
+      ],
+      [
+        "preparation_git",
+        "Thread-67 (process_request_thread)",
+        18483.42,
+        18713.87
+      ],
+      [
+        "ask_preparation",
+        "Thread-67 (process_request_thread)",
+        18714.68,
+        19226.9
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-67 (process_request_thread)",
+        18715.07,
+        18796.88
+      ],
+      [
+        "preparation_git",
+        "Thread-67 (process_request_thread)",
+        18873.95,
+        19110.84
+      ],
+      [
+        "check_snapshot",
+        "Thread-67 (process_request_thread)",
+        19241.43,
+        19797.59
+      ],
+      [
+        "verification_fingerprint",
+        "Thread-67 (process_request_thread)",
+        19241.44,
+        19419.82
+      ],
+      [
+        "verification_git",
+        "Thread-67 (process_request_thread)",
+        19419.84,
+        19797.55
+      ],
+      [
+        "get_active_entry",
+        "Thread-80 (process_request_thread)",
+        19830.78,
+        20621.81
+      ],
+      [
+        "load_repository",
+        "Thread-80 (process_request_thread)",
+        19830.81,
+        20621.81
+      ],
+      [
+        "load_preparation",
+        "Thread-80 (process_request_thread)",
+        19831.45,
+        20621.8
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-80 (process_request_thread)",
+        19831.59,
+        20092.24
+      ],
+      [
+        "preparation_git",
+        "Thread-80 (process_request_thread)",
+        20092.28,
+        20621.78
+      ],
+      [
+        "ask_preparation",
+        "Thread-80 (process_request_thread)",
+        20622.36,
+        21461.78
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-80 (process_request_thread)",
+        20622.75,
+        20749.46
+      ],
+      [
+        "preparation_git",
+        "Thread-80 (process_request_thread)",
+        21060.77,
+        21328.38
+      ],
+      [
+        "check_snapshot",
+        "Thread-80 (process_request_thread)",
+        21508.86,
+        22220.65
+      ],
+      [
+        "verification_fingerprint",
+        "Thread-80 (process_request_thread)",
+        21508.9,
+        21821.69
+      ],
+      [
+        "verification_git",
+        "Thread-80 (process_request_thread)",
+        21821.71,
+        22220.63
+      ],
+      [
+        "get_active_entry",
+        "Thread-93 (process_request_thread)",
+        22248.8,
+        23494.79
+      ],
+      [
+        "load_repository",
+        "Thread-93 (process_request_thread)",
+        22248.83,
+        23494.78
+      ],
+      [
+        "load_preparation",
+        "Thread-93 (process_request_thread)",
+        22249.53,
+        23494.77
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-93 (process_request_thread)",
+        22249.7,
+        23321.61
+      ],
+      [
+        "preparation_git",
+        "Thread-93 (process_request_thread)",
+        23321.64,
+        23494.74
+      ],
+      [
+        "ask_preparation",
+        "Thread-93 (process_request_thread)",
+        23495.39,
+        24615.39
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-93 (process_request_thread)",
+        23495.6,
+        23637.85
+      ],
+      [
+        "preparation_git",
+        "Thread-93 (process_request_thread)",
+        23966.6,
+        24317.17
+      ],
+      [
+        "check_snapshot",
+        "Thread-93 (process_request_thread)",
+        24657.26,
+        25526.72
+      ],
+      [
+        "verification_fingerprint",
+        "Thread-93 (process_request_thread)",
+        24657.28,
+        25094.75
+      ],
+      [
+        "verification_git",
+        "Thread-93 (process_request_thread)",
+        25094.77,
+        25526.69
+      ],
+      [
+        "get_active_entry",
+        "Thread-106 (process_request_thread)",
+        25561.86,
+        25954.02
+      ],
+      [
+        "load_repository",
+        "Thread-106 (process_request_thread)",
+        25561.9,
+        25954.02
+      ],
+      [
+        "load_preparation",
+        "Thread-106 (process_request_thread)",
+        25562.69,
+        25954.01
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-106 (process_request_thread)",
+        25562.9,
+        25775.32
+      ],
+      [
+        "preparation_git",
+        "Thread-106 (process_request_thread)",
+        25775.33,
+        25953.98
+      ],
+      [
+        "ask_preparation",
+        "Thread-106 (process_request_thread)",
+        25954.98,
+        26695.39
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-106 (process_request_thread)",
+        25955.15,
+        26086.93
+      ],
+      [
+        "preparation_git",
+        "Thread-106 (process_request_thread)",
+        26253.17,
+        26553.5
+      ],
+      [
+        "check_snapshot",
+        "Thread-106 (process_request_thread)",
+        26702.21,
+        27026.75
+      ],
+      [
+        "verification_fingerprint",
+        "Thread-106 (process_request_thread)",
+        26702.22,
+        26805.44
+      ],
+      [
+        "verification_git",
+        "Thread-106 (process_request_thread)",
+        26805.47,
+        27026.71
+      ],
+      [
+        "get_active_entry",
+        "Thread-119 (process_request_thread)",
+        27043.1,
+        27288.15
+      ],
+      [
+        "load_repository",
+        "Thread-119 (process_request_thread)",
+        27043.12,
+        27288.14
+      ],
+      [
+        "load_preparation",
+        "Thread-119 (process_request_thread)",
+        27043.78,
+        27288.13
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-119 (process_request_thread)",
+        27044.06,
+        27135.33
+      ],
+      [
+        "preparation_git",
+        "Thread-119 (process_request_thread)",
+        27135.35,
+        27288.1
+      ],
+      [
+        "ask_preparation",
+        "Thread-119 (process_request_thread)",
+        27289.01,
+        27811.5
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-119 (process_request_thread)",
+        27290.26,
+        27387.09
+      ],
+      [
+        "preparation_git",
+        "Thread-119 (process_request_thread)",
+        27476.59,
+        27754.52
+      ],
+      [
+        "model_initialization",
+        "Thread-2 (_warm_ranked_ask)",
+        119764.09,
+        120935.99
+      ],
+      [
+        "dense_index_build",
+        "Thread-119 (process_request_thread)",
+        120936.16,
+        351995.9
+      ],
+      [
+        "import_litellm",
+        "Thread-2 (_warm_ranked_ask)",
+        120937.27,
+        163213.27
+      ],
+      [
+        "hydrate_scope_embeddings",
+        "Thread-119 (process_request_thread)",
+        120997.32,
+        351245.7
+      ],
+      [
+        "embed_documents",
+        "Thread-119 (process_request_thread)",
+        121338.43,
+        350192.3
+      ],
+      [
+        "verify_hits",
+        "Thread-119 (process_request_thread)",
+        352215.16,
+        352241.22
+      ],
+      [
+        "check_snapshot",
+        "Thread-119 (process_request_thread)",
+        352241.23,
+        352417.19
+      ],
+      [
+        "verification_fingerprint",
+        "Thread-119 (process_request_thread)",
+        352241.39,
+        352321.66
+      ],
+      [
+        "verification_git",
+        "Thread-119 (process_request_thread)",
+        352321.91,
+        352416.89
+      ],
+      [
+        "verification_fingerprint",
+        "Thread-119 (process_request_thread)",
+        352431.94,
+        352466.01
+      ],
+      [
+        "check_snapshot",
+        "Thread-119 (process_request_thread)",
+        352431.94,
+        352567.39
+      ],
+      [
+        "verification_git",
+        "Thread-119 (process_request_thread)",
+        352466.03,
+        352567.38
+      ],
+      [
+        "get_active_entry",
+        "Thread-138 (process_request_thread)",
+        352758.89,
+        352875.22
+      ],
+      [
+        "load_repository",
+        "Thread-138 (process_request_thread)",
+        352759.12,
+        352875.22
+      ],
+      [
+        "load_preparation",
+        "Thread-138 (process_request_thread)",
+        352760.09,
+        352875.2
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-138 (process_request_thread)",
+        352760.48,
+        352792.98
+      ],
+      [
+        "preparation_git",
+        "Thread-138 (process_request_thread)",
+        352793.36,
+        352874.99
+      ],
+      [
+        "ask_preparation",
+        "Thread-138 (process_request_thread)",
+        352876.25,
+        353177.99
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-138 (process_request_thread)",
+        352876.38,
+        352907.15
+      ],
+      [
+        "preparation_git",
+        "Thread-138 (process_request_thread)",
+        352979.38,
+        353108.34
+      ],
+      [
+        "dense_index_build",
+        "Thread-138 (process_request_thread)",
+        353189.95,
+        354024.09
+      ],
+      [
+        "hydrate_scope_embeddings",
+        "Thread-138 (process_request_thread)",
+        353229.07,
+        353801.76
+      ],
+      [
+        "verify_hits",
+        "Thread-138 (process_request_thread)",
+        354159.49,
+        354161.82
+      ],
+      [
+        "verification_fingerprint",
+        "Thread-138 (process_request_thread)",
+        354161.83,
+        354191.13
+      ],
+      [
+        "check_snapshot",
+        "Thread-138 (process_request_thread)",
+        354161.83,
+        354264.05
+      ],
+      [
+        "verification_git",
+        "Thread-138 (process_request_thread)",
+        354191.14,
+        354264.04
+      ],
+      [
+        "verification_fingerprint",
+        "Thread-138 (process_request_thread)",
+        354264.88,
+        354290.83
+      ],
+      [
+        "check_snapshot",
+        "Thread-138 (process_request_thread)",
+        354264.88,
+        354354.65
+      ],
+      [
+        "verification_git",
+        "Thread-138 (process_request_thread)",
+        354290.83,
+        354354.64
+      ]
+    ],
+    "warmup": {
+      "startup_warmup": {
+        "start_ms": 478.22,
+        "end_ms": 163213.35
+      },
+      "import_codearchguard.rag.llama_embedder": {
+        "start_ms": 520.36,
+        "end_ms": 119761.99
+      },
+      "model_initialization": {
+        "start_ms": 119764.09,
+        "end_ms": 120935.99
+      },
+      "import_litellm": {
+        "start_ms": 120937.27,
+        "end_ms": 163213.27
+      }
+    },
+    "asks": [
+      {
+        "number": 1,
+        "request": {
+          "question": "Who calls flash?",
+          "symbol": "",
+          "repo": "tests/fixtures/flask"
+        },
+        "http": {
+          "path": "/api/ask",
+          "status": 200,
+          "bytes": 3137,
+          "start_ms": 15705.21,
+          "headers_ms": 17092.46,
+          "body_read_ms": 17092.79,
+          "end_ms": 17092.9,
+          "total_ms": 1387.69
+        },
+        "exceeds_browser_deadline": false,
+        "browser_snapshot_matches": true,
+        "total_with_snapshot_refresh_ms": 1387.73,
+        "status": "answered",
+        "route": "graph",
+        "operation": "callers",
+        "target": "flask.helpers.flash",
+        "graph_backend": "local",
+        "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "elapsed_ms": 940,
+        "timings_ms": {
+          "preparation": 417.74,
+          "graph_lookup": 0.89
+        },
+        "measured_stages_ms": {
+          "get_active_entry": 441.27,
+          "load_preparation": 440.05,
+          "ask_preparation": 417.55,
+          "check_snapshot": 501.92
+        },
+        "evidence": "0ce6be165b18"
+      },
+      {
+        "number": 2,
+        "request": {
+          "question": "Who calls flash?",
+          "symbol": "",
+          "repo": "tests/fixtures/flask"
+        },
+        "http": {
+          "path": "/api/ask",
+          "status": 200,
+          "bytes": 3137,
+          "start_ms": 17093.17,
+          "headers_ms": 18342.39,
+          "body_read_ms": 18343.23,
+          "end_ms": 18343.33,
+          "total_ms": 1250.16
+        },
+        "exceeds_browser_deadline": false,
+        "browser_snapshot_matches": true,
+        "total_with_snapshot_refresh_ms": 1250.19,
+        "status": "answered",
+        "route": "graph",
+        "operation": "callers",
+        "target": "flask.helpers.flash",
+        "graph_backend": "local",
+        "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "elapsed_ms": 975,
+        "timings_ms": {
+          "preparation": 686.66,
+          "graph_lookup": 1.38
+        },
+        "measured_stages_ms": {
+          "get_active_entry": 270.37,
+          "load_preparation": 269.8,
+          "ask_preparation": 686.64,
+          "check_snapshot": 266.3
+        },
+        "evidence": "0ce6be165b18"
+      },
+      {
+        "number": 3,
+        "request": {
+          "question": "Who calls flash?",
+          "symbol": "",
+          "repo": "tests/fixtures/flask"
+        },
+        "http": {
+          "path": "/api/ask",
+          "status": 200,
+          "bytes": 3138,
+          "start_ms": 18343.43,
+          "headers_ms": 19810.58,
+          "body_read_ms": 19811.2,
+          "end_ms": 19811.3,
+          "total_ms": 1467.87
+        },
+        "exceeds_browser_deadline": false,
+        "browser_snapshot_matches": true,
+        "total_with_snapshot_refresh_ms": 1467.9,
+        "status": "answered",
+        "route": "graph",
+        "operation": "callers",
+        "target": "flask.helpers.flash",
+        "graph_backend": "local",
+        "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "elapsed_ms": 1095,
+        "timings_ms": {
+          "preparation": 512.26,
+          "graph_lookup": 2.37
+        },
+        "measured_stages_ms": {
+          "get_active_entry": 367.75,
+          "load_preparation": 366.8,
+          "ask_preparation": 512.22,
+          "check_snapshot": 556.16
+        },
+        "evidence": "0ce6be165b18"
+      },
+      {
+        "number": 4,
+        "request": {
+          "question": "Who calls flash?",
+          "symbol": "",
+          "repo": "tests/fixtures/flask"
+        },
+        "http": {
+          "path": "/api/ask",
+          "status": 200,
+          "bytes": 3137,
+          "start_ms": 19811.39,
+          "headers_ms": 22238.51,
+          "body_read_ms": 22240.04,
+          "end_ms": 22240.17,
+          "total_ms": 2428.78
+        },
+        "exceeds_browser_deadline": false,
+        "browser_snapshot_matches": true,
+        "total_with_snapshot_refresh_ms": 2428.82,
+        "status": "answered",
+        "route": "graph",
+        "operation": "callers",
+        "target": "flask.helpers.flash",
+        "graph_backend": "local",
+        "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "elapsed_ms": 1612,
+        "timings_ms": {
+          "preparation": 839.8,
+          "graph_lookup": 1.76
+        },
+        "measured_stages_ms": {
+          "get_active_entry": 791.03,
+          "load_preparation": 790.35,
+          "ask_preparation": 839.42,
+          "check_snapshot": 711.79
+        },
+        "evidence": "0ce6be165b18"
+      },
+      {
+        "number": 5,
+        "request": {
+          "question": "Who calls flash?",
+          "symbol": "",
+          "repo": "tests/fixtures/flask"
+        },
+        "http": {
+          "path": "/api/ask",
+          "status": 200,
+          "bytes": 3139,
+          "start_ms": 22240.3,
+          "headers_ms": 25553.23,
+          "body_read_ms": 25553.91,
+          "end_ms": 25554.07,
+          "total_ms": 3313.77
+        },
+        "exceeds_browser_deadline": false,
+        "browser_snapshot_matches": true,
+        "total_with_snapshot_refresh_ms": 3313.83,
+        "status": "answered",
+        "route": "graph",
+        "operation": "callers",
+        "target": "flask.helpers.flash",
+        "graph_backend": "local",
+        "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "elapsed_ms": 2057,
+        "timings_ms": {
+          "preparation": 1120.03,
+          "graph_lookup": 1.21
+        },
+        "measured_stages_ms": {
+          "get_active_entry": 1245.99,
+          "load_preparation": 1245.24,
+          "ask_preparation": 1120.0,
+          "check_snapshot": 869.46
+        },
+        "evidence": "0ce6be165b18"
+      },
+      {
+        "number": 6,
+        "request": {
+          "question": "Who calls flash?",
+          "symbol": "",
+          "repo": "tests/fixtures/flask"
+        },
+        "http": {
+          "path": "/api/ask",
+          "status": 200,
+          "bytes": 3138,
+          "start_ms": 25554.25,
+          "headers_ms": 27038.43,
+          "body_read_ms": 27038.8,
+          "end_ms": 27038.9,
+          "total_ms": 1484.65
+        },
+        "exceeds_browser_deadline": false,
+        "browser_snapshot_matches": true,
+        "total_with_snapshot_refresh_ms": 1484.68,
+        "status": "answered",
+        "route": "graph",
+        "operation": "callers",
+        "target": "flask.helpers.flash",
+        "graph_backend": "local",
+        "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "elapsed_ms": 1084,
+        "timings_ms": {
+          "preparation": 740.44,
+          "graph_lookup": 1.02
+        },
+        "measured_stages_ms": {
+          "get_active_entry": 392.16,
+          "load_preparation": 391.32,
+          "ask_preparation": 740.41,
+          "check_snapshot": 324.54
+        },
+        "evidence": "0ce6be165b18"
+      },
+      {
+        "number": 7,
+        "request": {
+          "question": "Which session entry does flash write, and which helper removes that entry when loading messages?",
+          "symbol": "",
+          "repo": "tests/fixtures/flask"
+        },
+        "http": {
+          "path": "/api/ask",
+          "status": 200,
+          "bytes": 3971,
+          "start_ms": 27039.22,
+          "headers_ms": 352746.22,
+          "body_read_ms": 352749.31,
+          "end_ms": 352749.6,
+          "total_ms": 325710.38
+        },
+        "exceeds_browser_deadline": true,
+        "browser_snapshot_matches": true,
+        "total_with_snapshot_refresh_ms": 325711.6,
+        "status": "answered",
+        "route": "vector",
+        "operation": null,
+        "target": null,
+        "graph_backend": null,
+        "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "elapsed_ms": 325412,
+        "timings_ms": {
+          "preparation": 522.52,
+          "embedding_import": 91836.65,
+          "embedding_init": 1170.35,
+          "retrieval": 231276.22,
+          "provider_import": 1.49,
+          "provider_request": 0.95,
+          "generation": 14.67
+        },
+        "measured_stages_ms": {
+          "get_active_entry": 245.05,
+          "load_preparation": 244.35,
+          "ask_preparation": 522.49,
+          "check_snapshot": 311.41,
+          "dense_index_build": 231059.74,
+          "hydrate_scope_embeddings": 230248.38,
+          "embed_documents": 228853.87
+        },
+        "evidence": "245ceccbc48c"
+      },
+      {
+        "number": 8,
+        "request": {
+          "question": "Which session entry does flash write, and which helper removes that entry when loading messages?",
+          "symbol": "",
+          "repo": "tests/fixtures/flask"
+        },
+        "http": {
+          "path": "/api/ask",
+          "status": 200,
+          "bytes": 3957,
+          "start_ms": 352751.86,
+          "headers_ms": 354359.15,
+          "body_read_ms": 354359.41,
+          "end_ms": 354359.49,
+          "total_ms": 1607.63
+        },
+        "exceeds_browser_deadline": false,
+        "browser_snapshot_matches": true,
+        "total_with_snapshot_refresh_ms": 1607.64,
+        "status": "answered",
+        "route": "vector",
+        "operation": null,
+        "target": null,
+        "graph_backend": null,
+        "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "elapsed_ms": 1483,
+        "timings_ms": {
+          "preparation": 301.76,
+          "embedding_import": 0.22,
+          "embedding_init": 0.02,
+          "retrieval": 969.5,
+          "provider_import": 0.01,
+          "provider_request": 0.06,
+          "generation": 0.78
+        },
+        "measured_stages_ms": {
+          "get_active_entry": 116.33,
+          "load_preparation": 115.11,
+          "ask_preparation": 301.74,
+          "check_snapshot": 191.99,
+          "dense_index_build": 834.14,
+          "hydrate_scope_embeddings": 572.69
+        },
+        "evidence": "245ceccbc48c"
+      }
+    ],
+    "graph_http_median_ms": 1476.26,
+    "graph_repeat_http_median_ms": 1484.65,
+    "graph_service_median_ms": 1089.5,
+    "graph_pre_handler_selection_median_ms": 416.72,
+    "graph_service_preparation_median_ms": 713.55
+  },
+  "after": {
+    "python": "3.14.0",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "packages": {
+      "torch": "2.9.1",
+      "sentence-transformers": "6.3.0",
+      "litellm": "1.111.1"
+    },
+    "source_digest": {
+      "ui-2.py": "65c2876242a3eaba609e317c349052d5714f9b401fd3fd22f8c5434681d7f39f",
+      "answer.py": "0ec32ecae7c3a88b1ff42d157f75fce65fbae36f74fd15a1a4b1c76a11f3d969",
+      "graph_scoped_retriever.py": "2d695943801ace823dbffa215caab00dbc52857833aac4b883320251fa145a5c",
+      "prepared.py": "ed1a67f7a4e4bb97dac821bc20dbd7e3466064d58f7cfed1ffbf3002c8eee7c3"
+    },
+    "ui_import_ms": 42.37,
+    "server_start_ms": 229.56,
+    "server_socket_ready_ms": 240.47,
+    "page": {
+      "path": "/",
+      "status": 200,
+      "bytes": 80338,
+      "start_ms": 240.65,
+      "headers_ms": 243.02,
+      "body_read_ms": 243.31,
+      "end_ms": 243.32,
+      "total_ms": 2.67
+    },
+    "loads": [
+      {
+        "http": {
+          "path": "/api/analyze?repo=tests%2Ffixtures%2Fsample_repo",
+          "status": 200,
+          "bytes": 12337,
+          "start_ms": 243.37,
+          "headers_ms": 682.42,
+          "body_read_ms": 684.09,
+          "end_ms": 684.24,
+          "total_ms": 440.87
+        },
+        "overview": {
+          "repo_path": "tests/fixtures/sample_repo",
+          "snapshot": "8a7c43877424d11e91b2c2bb0658fc9f84717a09bcf65e998631397f7a60d9f7",
+          "load_time_ms": 437.2,
+          "default_symbol": "shop.models.Item",
+          "counts": {
+            "total_nodes": 22,
+            "modules": 3,
+            "classes": 2,
+            "functions": 6,
+            "total_edges": 26,
+            "calls": 3,
+            "inherits": 1,
+            "imports": 2,
+            "defines": 8,
+            "total_documents": 9,
+            "total_chunks": 11,
+            "code_chunks": 8,
+            "docstring_chunks": 3,
+            "markdown_chunks": 0
+          }
+        },
+        "default_symbol_http": {
+          "path": "/api/symbol?id=shop.models.Item",
+          "status": 200,
+          "bytes": 402,
+          "start_ms": 684.27,
+          "headers_ms": 851.8,
+          "body_read_ms": 851.94,
+          "end_ms": 851.97,
+          "total_ms": 167.7
+        }
+      },
+      {
+        "http": {
+          "path": "/api/analyze?repo=tests%5Cfixtures%5Cflask",
+          "status": 200,
+          "bytes": 2753712,
+          "start_ms": 852.03,
+          "headers_ms": 8198.36,
+          "body_read_ms": 8202.3,
+          "end_ms": 8216.08,
+          "total_ms": 7364.05
+        },
+        "overview": {
+          "repo_path": "tests/fixtures/flask",
+          "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+          "load_time_ms": 7308.6,
+          "default_symbol": "flask.app.Flask.wsgi_app",
+          "counts": {
+            "total_nodes": 4250,
+            "modules": 83,
+            "classes": 143,
+            "functions": 1427,
+            "total_edges": 8424,
+            "calls": 1105,
+            "inherits": 71,
+            "imports": 299,
+            "defines": 1619,
+            "total_documents": 1878,
+            "total_chunks": 2589,
+            "code_chunks": 1578,
+            "docstring_chunks": 986,
+            "markdown_chunks": 25
+          }
+        },
+        "default_symbol_http": {
+          "path": "/api/symbol?id=flask.app.Flask.wsgi_app",
+          "status": 200,
+          "bytes": 3613,
+          "start_ms": 8216.4,
+          "headers_ms": 8444.69,
+          "body_read_ms": 8445.05,
+          "end_ms": 8445.1,
+          "total_ms": 228.7
+        }
+      }
+    ],
+    "ready_to_ask_ms": 8445.15,
+    "local_completion_calls": [
+      {
+        "at_ms": 182654.57,
+        "claim_count": 2
+      },
+      {
+        "at_ms": 183004.15,
+        "claim_count": 2
+      }
+    ],
+    "live_completion_calls": 0,
+    "blocked_network_events": [],
+    "raw_report_file": "dochop-browser-latency-final.json",
+    "stage_spans": [
+      [
+        "startup_warmup",
+        "Thread-2 (_warm_ranked_ask)",
+        240.78,
+        26924.04
+      ],
+      [
+        "load_repository",
+        "Thread-4 (process_request_thread)",
+        244.57,
+        681.83
+      ],
+      [
+        "load_preparation",
+        "Thread-4 (process_request_thread)",
+        245.31,
+        681.24
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-4 (process_request_thread)",
+        245.45,
+        486.68
+      ],
+      [
+        "import_codearchguard.rag.llama_embedder",
+        "Thread-2 (_warm_ranked_ask)",
+        249.7,
+        15831.03
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-4 (process_request_thread)",
+        589.08,
+        590.92
+      ],
+      [
+        "preparation_git",
+        "Thread-4 (process_request_thread)",
+        590.92,
+        675.01
+      ],
+      [
+        "serialize_repo_overview",
+        "Thread-4 (process_request_thread)",
+        681.84,
+        681.96
+      ],
+      [
+        "get_active_entry",
+        "Thread-13 (process_request_thread)",
+        685.36,
+        769.27
+      ],
+      [
+        "load_repository",
+        "Thread-13 (process_request_thread)",
+        685.37,
+        769.27
+      ],
+      [
+        "load_preparation",
+        "Thread-13 (process_request_thread)",
+        685.84,
+        769.26
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-13 (process_request_thread)",
+        685.96,
+        687.34
+      ],
+      [
+        "preparation_git",
+        "Thread-13 (process_request_thread)",
+        687.35,
+        769.25
+      ],
+      [
+        "verification_fingerprint",
+        "Thread-13 (process_request_thread)",
+        769.67,
+        771.22
+      ],
+      [
+        "verification_git",
+        "Thread-13 (process_request_thread)",
+        771.23,
+        851.48
+      ],
+      [
+        "load_repository",
+        "Thread-22 (process_request_thread)",
+        853.64,
+        8162.76
+      ],
+      [
+        "load_preparation",
+        "Thread-22 (process_request_thread)",
+        853.91,
+        8040.33
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-22 (process_request_thread)",
+        854.03,
+        942.4
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-22 (process_request_thread)",
+        7880.27,
+        7919.27
+      ],
+      [
+        "preparation_git",
+        "Thread-22 (process_request_thread)",
+        7919.27,
+        7979.61
+      ],
+      [
+        "serialize_repo_overview",
+        "Thread-22 (process_request_thread)",
+        8162.77,
+        8180.14
+      ],
+      [
+        "get_active_entry",
+        "Thread-32 (process_request_thread)",
+        8229.44,
+        8336.44
+      ],
+      [
+        "load_repository",
+        "Thread-32 (process_request_thread)",
+        8229.45,
+        8336.44
+      ],
+      [
+        "load_preparation",
+        "Thread-32 (process_request_thread)",
+        8229.9,
+        8336.43
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-32 (process_request_thread)",
+        8230.18,
+        8276.34
+      ],
+      [
+        "preparation_git",
+        "Thread-32 (process_request_thread)",
+        8276.36,
+        8336.42
+      ],
+      [
+        "verification_fingerprint",
+        "Thread-32 (process_request_thread)",
+        8337.4,
+        8384.04
+      ],
+      [
+        "verification_git",
+        "Thread-32 (process_request_thread)",
+        8384.05,
+        8444.2
+      ],
+      [
+        "get_active_entry",
+        "Thread-41 (process_request_thread)",
+        8446.63,
+        8446.65
+      ],
+      [
+        "ask_preparation",
+        "Thread-41 (process_request_thread)",
+        8447.09,
+        8557.48
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-41 (process_request_thread)",
+        8447.29,
+        8496.79
+      ],
+      [
+        "preparation_git",
+        "Thread-41 (process_request_thread)",
+        8496.8,
+        8557.47
+      ],
+      [
+        "check_snapshot",
+        "Thread-41 (process_request_thread)",
+        8561.94,
+        8673.19
+      ],
+      [
+        "verification_fingerprint",
+        "Thread-41 (process_request_thread)",
+        8561.95,
+        8612.48
+      ],
+      [
+        "verification_git",
+        "Thread-41 (process_request_thread)",
+        8612.49,
+        8673.18
+      ],
+      [
+        "get_active_entry",
+        "Thread-50 (process_request_thread)",
+        8675.19,
+        8675.21
+      ],
+      [
+        "ask_preparation",
+        "Thread-50 (process_request_thread)",
+        8675.65,
+        8788.33
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-50 (process_request_thread)",
+        8675.87,
+        8728.3
+      ],
+      [
+        "preparation_git",
+        "Thread-50 (process_request_thread)",
+        8728.31,
+        8788.32
+      ],
+      [
+        "verification_fingerprint",
+        "Thread-50 (process_request_thread)",
+        8792.28,
+        8841.6
+      ],
+      [
+        "check_snapshot",
+        "Thread-50 (process_request_thread)",
+        8792.28,
+        8903.41
+      ],
+      [
+        "verification_git",
+        "Thread-50 (process_request_thread)",
+        8841.61,
+        8903.4
+      ],
+      [
+        "get_active_entry",
+        "Thread-59 (process_request_thread)",
+        8905.54,
+        8905.55
+      ],
+      [
+        "ask_preparation",
+        "Thread-59 (process_request_thread)",
+        8905.97,
+        9020.0
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-59 (process_request_thread)",
+        8906.22,
+        8956.38
+      ],
+      [
+        "preparation_git",
+        "Thread-59 (process_request_thread)",
+        8956.39,
+        9019.97
+      ],
+      [
+        "check_snapshot",
+        "Thread-59 (process_request_thread)",
+        9024.18,
+        9140.05
+      ],
+      [
+        "verification_fingerprint",
+        "Thread-59 (process_request_thread)",
+        9024.19,
+        9077.74
+      ],
+      [
+        "verification_git",
+        "Thread-59 (process_request_thread)",
+        9077.76,
+        9140.05
+      ],
+      [
+        "get_active_entry",
+        "Thread-68 (process_request_thread)",
+        9142.16,
+        9142.17
+      ],
+      [
+        "ask_preparation",
+        "Thread-68 (process_request_thread)",
+        9142.57,
+        9256.28
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-68 (process_request_thread)",
+        9142.85,
+        9194.0
+      ],
+      [
+        "preparation_git",
+        "Thread-68 (process_request_thread)",
+        9194.01,
+        9256.27
+      ],
+      [
+        "check_snapshot",
+        "Thread-68 (process_request_thread)",
+        9261.15,
+        9373.81
+      ],
+      [
+        "verification_fingerprint",
+        "Thread-68 (process_request_thread)",
+        9261.16,
+        9310.51
+      ],
+      [
+        "verification_git",
+        "Thread-68 (process_request_thread)",
+        9310.52,
+        9373.8
+      ],
+      [
+        "get_active_entry",
+        "Thread-77 (process_request_thread)",
+        9375.82,
+        9375.83
+      ],
+      [
+        "ask_preparation",
+        "Thread-77 (process_request_thread)",
+        9376.34,
+        9491.37
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-77 (process_request_thread)",
+        9376.58,
+        9429.82
+      ],
+      [
+        "preparation_git",
+        "Thread-77 (process_request_thread)",
+        9429.83,
+        9491.36
+      ],
+      [
+        "check_snapshot",
+        "Thread-77 (process_request_thread)",
+        9495.67,
+        9610.96
+      ],
+      [
+        "verification_fingerprint",
+        "Thread-77 (process_request_thread)",
+        9495.68,
+        9547.29
+      ],
+      [
+        "verification_git",
+        "Thread-77 (process_request_thread)",
+        9547.3,
+        9610.95
+      ],
+      [
+        "get_active_entry",
+        "Thread-86 (process_request_thread)",
+        9613.02,
+        9613.03
+      ],
+      [
+        "ask_preparation",
+        "Thread-86 (process_request_thread)",
+        9613.33,
+        9736.36
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-86 (process_request_thread)",
+        9613.49,
+        9668.84
+      ],
+      [
+        "preparation_git",
+        "Thread-86 (process_request_thread)",
+        9668.86,
+        9736.35
+      ],
+      [
+        "check_snapshot",
+        "Thread-86 (process_request_thread)",
+        9741.83,
+        9868.72
+      ],
+      [
+        "verification_fingerprint",
+        "Thread-86 (process_request_thread)",
+        9741.84,
+        9803.04
+      ],
+      [
+        "verification_git",
+        "Thread-86 (process_request_thread)",
+        9803.05,
+        9868.71
+      ],
+      [
+        "get_active_entry",
+        "Thread-95 (process_request_thread)",
+        9870.94,
+        9870.95
+      ],
+      [
+        "ask_preparation",
+        "Thread-95 (process_request_thread)",
+        9871.53,
+        9993.38
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-95 (process_request_thread)",
+        9871.78,
+        9933.18
+      ],
+      [
+        "preparation_git",
+        "Thread-95 (process_request_thread)",
+        9933.19,
+        9993.36
+      ],
+      [
+        "model_initialization",
+        "Thread-2 (_warm_ranked_ask)",
+        15831.06,
+        16291.72
+      ],
+      [
+        "global_index_lookup",
+        "Thread-95 (process_request_thread)",
+        16291.87,
+        182454.14
+      ],
+      [
+        "dense_index_build",
+        "Thread-95 (process_request_thread)",
+        16291.89,
+        182454.08
+      ],
+      [
+        "import_litellm",
+        "Thread-2 (_warm_ranked_ask)",
+        16292.11,
+        26924.02
+      ],
+      [
+        "hydrate_scope_embeddings",
+        "Thread-95 (process_request_thread)",
+        16331.68,
+        182106.64
+      ],
+      [
+        "embed_documents",
+        "Thread-95 (process_request_thread)",
+        16652.65,
+        181482.04
+      ],
+      [
+        "verify_hits",
+        "Thread-95 (process_request_thread)",
+        182534.69,
+        182540.14
+      ],
+      [
+        "check_snapshot",
+        "Thread-95 (process_request_thread)",
+        182540.14,
+        182654.14
+      ],
+      [
+        "verification_fingerprint",
+        "Thread-95 (process_request_thread)",
+        182540.16,
+        182588.41
+      ],
+      [
+        "verification_git",
+        "Thread-95 (process_request_thread)",
+        182588.42,
+        182654.12
+      ],
+      [
+        "verification_fingerprint",
+        "Thread-95 (process_request_thread)",
+        182655.95,
+        182681.6
+      ],
+      [
+        "check_snapshot",
+        "Thread-95 (process_request_thread)",
+        182655.95,
+        182739.97
+      ],
+      [
+        "verification_git",
+        "Thread-95 (process_request_thread)",
+        182681.61,
+        182739.96
+      ],
+      [
+        "get_active_entry",
+        "Thread-110 (process_request_thread)",
+        182748.4,
+        182748.46
+      ],
+      [
+        "ask_preparation",
+        "Thread-110 (process_request_thread)",
+        182748.87,
+        182833.35
+      ],
+      [
+        "preparation_fingerprint",
+        "Thread-110 (process_request_thread)",
+        182749.02,
+        182774.72
+      ],
+      [
+        "preparation_git",
+        "Thread-110 (process_request_thread)",
+        182774.77,
+        182833.33
+      ],
+      [
+        "global_index_lookup",
+        "Thread-110 (process_request_thread)",
+        182835.37,
+        182835.41
+      ],
+      [
+        "verify_hits",
+        "Thread-110 (process_request_thread)",
+        182912.56,
+        182914.29
+      ],
+      [
+        "verification_fingerprint",
+        "Thread-110 (process_request_thread)",
+        182914.3,
+        182942.3
+      ],
+      [
+        "check_snapshot",
+        "Thread-110 (process_request_thread)",
+        182914.3,
+        183004.0
+      ],
+      [
+        "verification_git",
+        "Thread-110 (process_request_thread)",
+        182942.31,
+        183003.99
+      ],
+      [
+        "verification_fingerprint",
+        "Thread-110 (process_request_thread)",
+        183004.51,
+        183030.51
+      ],
+      [
+        "check_snapshot",
+        "Thread-110 (process_request_thread)",
+        183004.51,
+        183090.85
+      ],
+      [
+        "verification_git",
+        "Thread-110 (process_request_thread)",
+        183030.52,
+        183090.84
+      ]
+    ],
+    "warmup": {
+      "startup_warmup": {
+        "start_ms": 240.78,
+        "end_ms": 26924.04
+      },
+      "import_codearchguard.rag.llama_embedder": {
+        "start_ms": 249.7,
+        "end_ms": 15831.03
+      },
+      "model_initialization": {
+        "start_ms": 15831.06,
+        "end_ms": 16291.72
+      },
+      "import_litellm": {
+        "start_ms": 16292.11,
+        "end_ms": 26924.02
+      }
+    },
+    "asks": [
+      {
+        "number": 1,
+        "request": {
+          "question": "Who calls flash?",
+          "symbol": "",
+          "repo": "tests/fixtures/flask"
+        },
+        "http": {
+          "path": "/api/ask",
+          "status": 200,
+          "bytes": 3137,
+          "start_ms": 8445.16,
+          "headers_ms": 8673.54,
+          "body_read_ms": 8673.7,
+          "end_ms": 8673.75,
+          "total_ms": 228.59
+        },
+        "exceeds_browser_deadline": false,
+        "browser_snapshot_matches": true,
+        "total_with_snapshot_refresh_ms": 228.6,
+        "status": "answered",
+        "route": "graph",
+        "operation": "callers",
+        "target": "flask.helpers.flash",
+        "graph_backend": "local",
+        "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "elapsed_ms": 227,
+        "timings_ms": {
+          "preparation": 110.39,
+          "graph_lookup": 1.21
+        },
+        "measured_stages_ms": {
+          "get_active_entry": 0.02,
+          "ask_preparation": 110.39,
+          "check_snapshot": 111.25
+        },
+        "evidence": "0ce6be165b18"
+      },
+      {
+        "number": 2,
+        "request": {
+          "question": "Who calls flash?",
+          "symbol": "",
+          "repo": "tests/fixtures/flask"
+        },
+        "http": {
+          "path": "/api/ask",
+          "status": 200,
+          "bytes": 3137,
+          "start_ms": 8673.81,
+          "headers_ms": 8903.92,
+          "body_read_ms": 8904.19,
+          "end_ms": 8904.24,
+          "total_ms": 230.43
+        },
+        "exceeds_browser_deadline": false,
+        "browser_snapshot_matches": true,
+        "total_with_snapshot_refresh_ms": 230.45,
+        "status": "answered",
+        "route": "graph",
+        "operation": "callers",
+        "target": "flask.helpers.flash",
+        "graph_backend": "local",
+        "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "elapsed_ms": 228,
+        "timings_ms": {
+          "preparation": 112.69,
+          "graph_lookup": 1.19
+        },
+        "measured_stages_ms": {
+          "get_active_entry": 0.02,
+          "ask_preparation": 112.68,
+          "check_snapshot": 111.13
+        },
+        "evidence": "0ce6be165b18"
+      },
+      {
+        "number": 3,
+        "request": {
+          "question": "Who calls flash?",
+          "symbol": "",
+          "repo": "tests/fixtures/flask"
+        },
+        "http": {
+          "path": "/api/ask",
+          "status": 200,
+          "bytes": 3137,
+          "start_ms": 8904.34,
+          "headers_ms": 9140.42,
+          "body_read_ms": 9140.65,
+          "end_ms": 9140.7,
+          "total_ms": 236.36
+        },
+        "exceeds_browser_deadline": false,
+        "browser_snapshot_matches": true,
+        "total_with_snapshot_refresh_ms": 236.38,
+        "status": "answered",
+        "route": "graph",
+        "operation": "callers",
+        "target": "flask.helpers.flash",
+        "graph_backend": "local",
+        "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "elapsed_ms": 235,
+        "timings_ms": {
+          "preparation": 114.04,
+          "graph_lookup": 1.17
+        },
+        "measured_stages_ms": {
+          "get_active_entry": 0.01,
+          "ask_preparation": 114.03,
+          "check_snapshot": 115.87
+        },
+        "evidence": "0ce6be165b18"
+      },
+      {
+        "number": 4,
+        "request": {
+          "question": "Who calls flash?",
+          "symbol": "",
+          "repo": "tests/fixtures/flask"
+        },
+        "http": {
+          "path": "/api/ask",
+          "status": 200,
+          "bytes": 3137,
+          "start_ms": 9140.79,
+          "headers_ms": 9374.16,
+          "body_read_ms": 9374.44,
+          "end_ms": 9374.5,
+          "total_ms": 233.71
+        },
+        "exceeds_browser_deadline": false,
+        "browser_snapshot_matches": true,
+        "total_with_snapshot_refresh_ms": 233.72,
+        "status": "answered",
+        "route": "graph",
+        "operation": "callers",
+        "target": "flask.helpers.flash",
+        "graph_backend": "local",
+        "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "elapsed_ms": 232,
+        "timings_ms": {
+          "preparation": 113.72,
+          "graph_lookup": 1.21
+        },
+        "measured_stages_ms": {
+          "get_active_entry": 0.01,
+          "ask_preparation": 113.71,
+          "check_snapshot": 112.66
+        },
+        "evidence": "0ce6be165b18"
+      },
+      {
+        "number": 5,
+        "request": {
+          "question": "Who calls flash?",
+          "symbol": "",
+          "repo": "tests/fixtures/flask"
+        },
+        "http": {
+          "path": "/api/ask",
+          "status": 200,
+          "bytes": 3137,
+          "start_ms": 9374.58,
+          "headers_ms": 9611.31,
+          "body_read_ms": 9611.5,
+          "end_ms": 9611.57,
+          "total_ms": 236.99
+        },
+        "exceeds_browser_deadline": false,
+        "browser_snapshot_matches": true,
+        "total_with_snapshot_refresh_ms": 237.0,
+        "status": "answered",
+        "route": "graph",
+        "operation": "callers",
+        "target": "flask.helpers.flash",
+        "graph_backend": "local",
+        "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "elapsed_ms": 235,
+        "timings_ms": {
+          "preparation": 115.04,
+          "graph_lookup": 1.14
+        },
+        "measured_stages_ms": {
+          "get_active_entry": 0.01,
+          "ask_preparation": 115.03,
+          "check_snapshot": 115.29
+        },
+        "evidence": "0ce6be165b18"
+      },
+      {
+        "number": 6,
+        "request": {
+          "question": "Who calls flash?",
+          "symbol": "",
+          "repo": "tests/fixtures/flask"
+        },
+        "http": {
+          "path": "/api/ask",
+          "status": 200,
+          "bytes": 3137,
+          "start_ms": 9611.62,
+          "headers_ms": 9869.08,
+          "body_read_ms": 9869.26,
+          "end_ms": 9869.32,
+          "total_ms": 257.7
+        },
+        "exceeds_browser_deadline": false,
+        "browser_snapshot_matches": true,
+        "total_with_snapshot_refresh_ms": 257.71,
+        "status": "answered",
+        "route": "graph",
+        "operation": "callers",
+        "target": "flask.helpers.flash",
+        "graph_backend": "local",
+        "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "elapsed_ms": 256,
+        "timings_ms": {
+          "preparation": 123.04,
+          "graph_lookup": 1.16
+        },
+        "measured_stages_ms": {
+          "get_active_entry": 0.01,
+          "ask_preparation": 123.03,
+          "check_snapshot": 126.89
+        },
+        "evidence": "0ce6be165b18"
+      },
+      {
+        "number": 7,
+        "request": {
+          "question": "Which session entry does flash write, and which helper removes that entry when loading messages?",
+          "symbol": "",
+          "repo": "tests/fixtures/flask"
+        },
+        "http": {
+          "path": "/api/ask",
+          "status": 200,
+          "bytes": 3967,
+          "start_ms": 9869.41,
+          "headers_ms": 182741.99,
+          "body_read_ms": 182745.84,
+          "end_ms": 182745.96,
+          "total_ms": 172876.55
+        },
+        "exceeds_browser_deadline": true,
+        "browser_snapshot_matches": true,
+        "total_with_snapshot_refresh_ms": 172876.76,
+        "status": "answered",
+        "route": "vector",
+        "operation": null,
+        "target": null,
+        "graph_backend": null,
+        "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "elapsed_ms": 172869,
+        "timings_ms": {
+          "preparation": 121.85,
+          "embedding_import": 5836.24,
+          "embedding_init": 460.7,
+          "retrieval": 166242.55,
+          "provider_import": 0.07,
+          "provider_request": 0.13,
+          "generation": 1.74
+        },
+        "measured_stages_ms": {
+          "get_active_entry": 0.01,
+          "ask_preparation": 121.85,
+          "check_snapshot": 198.02,
+          "global_index_lookup": 166162.27,
+          "dense_index_build": 166162.19,
+          "hydrate_scope_embeddings": 165774.96,
+          "embed_documents": 164829.39
+        },
+        "global_index": "built",
+        "evidence": "245ceccbc48c"
+      },
+      {
+        "number": 8,
+        "request": {
+          "question": "Which session entry does flash write, and which helper removes that entry when loading messages?",
+          "symbol": "",
+          "repo": "tests/fixtures/flask"
+        },
+        "http": {
+          "path": "/api/ask",
+          "status": 200,
+          "bytes": 3954,
+          "start_ms": 182746.31,
+          "headers_ms": 183091.21,
+          "body_read_ms": 183091.38,
+          "end_ms": 183091.44,
+          "total_ms": 345.13
+        },
+        "exceeds_browser_deadline": false,
+        "browser_snapshot_matches": true,
+        "total_with_snapshot_refresh_ms": 345.16,
+        "status": "answered",
+        "route": "vector",
+        "operation": null,
+        "target": null,
+        "graph_backend": null,
+        "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "elapsed_ms": 342,
+        "timings_ms": {
+          "preparation": 84.48,
+          "embedding_import": 0.02,
+          "embedding_init": 0.0,
+          "retrieval": 77.18,
+          "provider_import": 0.01,
+          "provider_request": 0.05,
+          "generation": 0.47
+        },
+        "measured_stages_ms": {
+          "get_active_entry": 0.06,
+          "ask_preparation": 84.48,
+          "check_snapshot": 176.04,
+          "global_index_lookup": 0.04
+        },
+        "global_index": "reused",
+        "evidence": "245ceccbc48c"
+      }
+    ],
+    "graph_http_median_ms": 235.04,
+    "graph_repeat_http_median_ms": 236.36,
+    "graph_service_median_ms": 233.5,
+    "graph_pre_handler_selection_median_ms": 0.01,
+    "graph_service_preparation_median_ms": 113.88
+  },
+  "evidence": {
+    "0ce6be165b18": {
+      "answer": "Static analysis found these direct callers of flask.helpers.flash.\nexamples.tutorial.flaskr.auth.login (examples/tutorial/flaskr/auth.py:107)\nexamples.tutorial.flaskr.auth.register (examples/tutorial/flaskr/auth.py:79)\nexamples.tutorial.flaskr.blog.create (examples/tutorial/flaskr/blog.py:73)\nexamples.tutorial.flaskr.blog.update (examples/tutorial/flaskr/blog.py:101)\ntests.test_basic.test_extended_flashing.index (tests/test_basic.py:639)\ntests.test_basic.test_extended_flashing.index (tests/test_basic.py:640)\ntests.test_basic.test_extended_flashing.index (tests/test_basic.py:641)\ntests.test_basic.test_flashes (tests/test_basic.py:623)\ntests.test_basic.test_flashes (tests/test_basic.py:625)\ntests.test_signals.test_flash_signal.index (tests/test_signals.py:142)\n\nStatic coverage may be incomplete because some calls could not be resolved.",
+      "claims": [],
+      "sources": [
+        {
+          "id": "G1",
+          "symbol": "examples.tutorial.flaskr.auth.login",
+          "file": "examples/tutorial/flaskr/auth.py",
+          "start": 107,
+          "end": 107,
+          "gold_quotes": []
+        },
+        {
+          "id": "G2",
+          "symbol": "examples.tutorial.flaskr.auth.register",
+          "file": "examples/tutorial/flaskr/auth.py",
+          "start": 79,
+          "end": 79,
+          "gold_quotes": []
+        },
+        {
+          "id": "G3",
+          "symbol": "examples.tutorial.flaskr.blog.create",
+          "file": "examples/tutorial/flaskr/blog.py",
+          "start": 73,
+          "end": 73,
+          "gold_quotes": []
+        },
+        {
+          "id": "G4",
+          "symbol": "examples.tutorial.flaskr.blog.update",
+          "file": "examples/tutorial/flaskr/blog.py",
+          "start": 101,
+          "end": 101,
+          "gold_quotes": []
+        },
+        {
+          "id": "G5",
+          "symbol": "tests.test_basic.test_extended_flashing.index",
+          "file": "tests/test_basic.py",
+          "start": 639,
+          "end": 639,
+          "gold_quotes": []
+        },
+        {
+          "id": "G6",
+          "symbol": "tests.test_basic.test_extended_flashing.index",
+          "file": "tests/test_basic.py",
+          "start": 640,
+          "end": 640,
+          "gold_quotes": []
+        },
+        {
+          "id": "G7",
+          "symbol": "tests.test_basic.test_extended_flashing.index",
+          "file": "tests/test_basic.py",
+          "start": 641,
+          "end": 641,
+          "gold_quotes": []
+        },
+        {
+          "id": "G8",
+          "symbol": "tests.test_basic.test_flashes",
+          "file": "tests/test_basic.py",
+          "start": 623,
+          "end": 623,
+          "gold_quotes": []
+        },
+        {
+          "id": "G9",
+          "symbol": "tests.test_basic.test_flashes",
+          "file": "tests/test_basic.py",
+          "start": 625,
+          "end": 625,
+          "gold_quotes": []
+        },
+        {
+          "id": "G10",
+          "symbol": "tests.test_signals.test_flash_signal.index",
+          "file": "tests/test_signals.py",
+          "start": 142,
+          "end": 142,
+          "gold_quotes": []
+        }
+      ]
+    },
+    "245ceccbc48c": {
+      "answer": "session[\"_flashes\"] = flashes [E1]\nsession.pop(\"_flashes\") [E3]\n\nRetrieved sources:\n[E1] src/flask/helpers.py:326-357\n[E2] src/flask/helpers.py:327-329\n[E3] src/flask/helpers.py:360-399\n[E4] src/flask/helpers.py:363-367\n[E5] tests/test_signals.py:139-160",
+      "claims": [
+        {
+          "text": "session[\"_flashes\"] = flashes",
+          "evidence_ids": [
+            "E1"
+          ],
+          "quotes": {
+            "E1": "session[\"_flashes\"] = flashes"
+          }
+        },
+        {
+          "text": "session.pop(\"_flashes\")",
+          "evidence_ids": [
+            "E3"
+          ],
+          "quotes": {
+            "E3": "session.pop(\"_flashes\")"
+          }
+        }
+      ],
+      "sources": [
+        {
+          "id": "E1",
+          "file": "src/flask/helpers.py",
+          "start": 326,
+          "end": 357,
+          "gold_quotes": [
+            "session[\"_flashes\"] = flashes"
+          ]
+        },
+        {
+          "id": "E2",
+          "file": "src/flask/helpers.py",
+          "start": 327,
+          "end": 329,
+          "gold_quotes": []
+        },
+        {
+          "id": "E3",
+          "file": "src/flask/helpers.py",
+          "start": 360,
+          "end": 399,
+          "gold_quotes": [
+            "session.pop(\"_flashes\")"
+          ]
+        },
+        {
+          "id": "E4",
+          "file": "src/flask/helpers.py",
+          "start": 363,
+          "end": 367,
+          "gold_quotes": []
+        },
+        {
+          "id": "E5",
+          "file": "tests/test_signals.py",
+          "start": 139,
+          "end": 160,
+          "gold_quotes": []
+        }
+      ]
+    }
+  },
+  "prepared_demo_fresh_process": {
+    "command": "python -m evaluation.browser_latency --serve",
+    "ready_to_ask_ms": 1405.75,
+    "process_first_page_ms": 252.12,
+    "page": {
+      "path": "/",
+      "status": 200,
+      "bytes": 80338,
+      "start_ms": 246.92,
+      "headers_ms": 251.98,
+      "body_read_ms": 252.18,
+      "end_ms": 252.19,
+      "total_ms": 5.27
+    },
+    "sample": {
+      "http": {
+        "path": "/api/analyze?repo=tests%2Ffixtures%2Fsample_repo",
+        "status": 200,
+        "bytes": 12337,
+        "start_ms": 252.29,
+        "headers_ms": 585.68,
+        "body_read_ms": 585.92,
+        "end_ms": 586.09,
+        "total_ms": 333.8
+      },
+      "initial_symbol_http": {
+        "path": "/api/symbol?id=shop.models.Item",
+        "status": 200,
+        "bytes": 402,
+        "start_ms": 586.12,
+        "headers_ms": 774.03,
+        "body_read_ms": 774.16,
+        "end_ms": 774.2,
+        "total_ms": 188.08
+      },
+      "load_time_ms": 329.8,
+      "snapshot": "8a7c43877424d11e91b2c2bb0658fc9f84717a09bcf65e998631397f7a60d9f7"
+    },
+    "flask": {
+      "http": {
+        "path": "/api/analyze?repo=tests%2Ffixtures%2Fflask",
+        "status": 200,
+        "bytes": 2753711,
+        "start_ms": 774.23,
+        "headers_ms": 1143.51,
+        "body_read_ms": 1145.46,
+        "end_ms": 1160.35,
+        "total_ms": 386.12
+      },
+      "initial_symbol_http": {
+        "path": "/api/symbol?id=flask.app.Flask.wsgi_app",
+        "status": 200,
+        "bytes": 3613,
+        "start_ms": 1160.53,
+        "headers_ms": 1405.59,
+        "body_read_ms": 1405.78,
+        "end_ms": 1405.83,
+        "total_ms": 245.3
+      },
+      "load_time_ms": 328.5,
+      "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb"
+    },
+    "asks": [
+      {
+        "request": {
+          "question": "Who calls flash?",
+          "symbol": "",
+          "repo": "tests/fixtures/flask"
+        },
+        "http": {
+          "path": "/api/ask",
+          "status": 200,
+          "bytes": 3137,
+          "start_ms": 1405.85,
+          "headers_ms": 1649.42,
+          "body_read_ms": 1650.29,
+          "end_ms": 1650.35,
+          "total_ms": 244.5
+        },
+        "process_elapsed_ms": 1650.31,
+        "status": "answered",
+        "route": "graph",
+        "operation": "callers",
+        "target": "flask.helpers.flash",
+        "graph_backend": "local",
+        "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "elapsed_ms": 233,
+        "timings_ms": {
+          "preparation": 109.73,
+          "graph_lookup": 1.23
+        },
+        "evidence": "0ce6be165b18"
+      },
+      {
+        "request": {
+          "question": "Which session entry does flash write, and which helper removes that entry when loading messages?",
+          "symbol": "",
+          "repo": "tests/fixtures/flask"
+        },
+        "http": {
+          "path": "/api/ask",
+          "status": 200,
+          "bytes": 3972,
+          "start_ms": 1650.41,
+          "headers_ms": 18953.8,
+          "body_read_ms": 18954.02,
+          "end_ms": 18954.1,
+          "total_ms": 17303.69
+        },
+        "process_elapsed_ms": 18954.07,
+        "status": "answered",
+        "route": "vector",
+        "operation": null,
+        "target": null,
+        "graph_backend": null,
+        "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "elapsed_ms": 17302,
+        "timings_ms": {
+          "preparation": 109.03,
+          "embedding_import": 10779.13,
+          "embedding_init": 354.74,
+          "retrieval": 2351.98,
+          "provider_import": 3497.55,
+          "provider_request": 0.06,
+          "generation": 3498.23
+        },
+        "evidence": "245ceccbc48c"
+      },
+      {
+        "request": {
+          "question": "Which session entry does flash write, and which helper removes that entry when loading messages?",
+          "symbol": "",
+          "repo": "tests/fixtures/flask"
+        },
+        "http": {
+          "path": "/api/ask",
+          "status": 200,
+          "bytes": 3953,
+          "start_ms": 18954.16,
+          "headers_ms": 19321.39,
+          "body_read_ms": 19321.54,
+          "end_ms": 19321.59,
+          "total_ms": 367.43
+        },
+        "process_elapsed_ms": 19321.54,
+        "status": "answered",
+        "route": "vector",
+        "operation": null,
+        "target": null,
+        "graph_backend": null,
+        "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "elapsed_ms": 366,
+        "timings_ms": {
+          "preparation": 88.34,
+          "embedding_import": 0.0,
+          "embedding_init": 0.0,
+          "retrieval": 74.65,
+          "provider_import": 0.02,
+          "provider_request": 0.07,
+          "generation": 0.65
+        },
+        "evidence": "245ceccbc48c"
+      }
+    ],
+    "raw_report_file": "dochop-browser-demo-final-smoke.json"
+  },
+  "intermediate_diagnostic": {
+    "change": "Browser Ask snapshot reuse enabled. Global ranked Ask still rebuilt the dense index.",
+    "raw_report_file": "dochop-browser-latency-after.json",
+    "ready_to_ask_ms": 11314.54,
+    "graph_http_median_ms": 204.85,
+    "graph_repeat_http_median_ms": 203.11,
+    "graph_pre_handler_selection_median_ms": 0.01,
+    "graph_service_median_ms": 203.0,
+    "graph_service_preparation_median_ms": 99.03,
+    "live_completion_calls": 0,
+    "local_completion_calls": [
+      {
+        "at_ms": 227834.65,
+        "claim_count": 2
+      },
+      {
+        "at_ms": 229984.49,
+        "claim_count": 2
+      }
+    ],
+    "warmup": {
+      "startup_warmup": {
+        "start_ms": 533.49,
+        "end_ms": 72290.03
+      },
+      "import_codearchguard.rag.llama_embedder": {
+        "start_ms": 548.37,
+        "end_ms": 55707.41
+      },
+      "model_initialization": {
+        "start_ms": 55707.49,
+        "end_ms": 56605.54
+      },
+      "import_litellm": {
+        "start_ms": 56606.07,
+        "end_ms": 72290.01
+      }
+    },
+    "flask_load_http_ms": 9654.76,
+    "graph_ask_http_ms": [
+      218.31,
+      222.09,
+      197.85,
+      201.68,
+      206.58,
+      203.11
+    ],
+    "ranked_first_and_repeat": [
+      {
+        "elapsed_ms": 215358,
+        "measured_stages_ms": {
+          "get_active_entry": 0.02,
+          "ask_preparation": 102.64,
+          "check_snapshot": 214.43,
+          "dense_index_build": 170984.88,
+          "hydrate_scope_embeddings": 170546.93,
+          "embed_documents": 169520.81
+        },
+        "timings_ms": {
+          "preparation": 102.64,
+          "embedding_import": 43037.5,
+          "embedding_init": 898.04,
+          "retrieval": 171095.58,
+          "provider_import": 0.11,
+          "provider_request": 0.1,
+          "generation": 1.81
+        },
+        "evidence": "245ceccbc48c",
+        "status": "answered",
+        "route": "vector",
+        "http_ms": 215364.39
+      },
+      {
+        "elapsed_ms": 2154,
+        "measured_stages_ms": {
+          "get_active_entry": 0.03,
+          "ask_preparation": 88.16,
+          "check_snapshot": 214.48,
+          "dense_index_build": 1734.69,
+          "hydrate_scope_embeddings": 477.76
+        },
+        "timings_ms": {
+          "preparation": 88.17,
+          "embedding_import": 0.01,
+          "embedding_init": 0.01,
+          "retrieval": 1845.99,
+          "provider_import": 0.01,
+          "provider_request": 0.05,
+          "generation": 0.49
+        },
+        "evidence": "245ceccbc48c",
+        "status": "answered",
+        "route": "vector",
+        "http_ms": 2156.39
+      }
+    ]
+  }
+}

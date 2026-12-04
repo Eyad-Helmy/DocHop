@@ -145,6 +145,17 @@ def test_traversal_keeps_main_guard_module_without_its_siblings(structural_graph
     assert "shop.billing.calculate_total" not in downstream
 
 
+def test_module_explanation_follows_definitions_and_their_dependencies(structural_graph):
+    graph = structural_graph
+    module = "pkg.checkout"
+    direct = compute_explanation_scope(graph, module, max_hops=1)
+    assert {"pkg.checkout.unrelated", "pkg.checkout.first"} <= direct
+    assert "pkg.other.save" not in direct
+    downstream = compute_explanation_scope(graph, module)
+    assert {"pkg.other.save", "pkg.config.RATE", "pkg.services.Root.save"} <= downstream
+    assert "pkg.services.Root.__init__" not in downstream
+
+
 def test_checkout_explanation_receives_both_callees(tmp_path, monkeypatch):
     from llama_index.core.embeddings import MockEmbedding
     from codearchguard.rag import answer, llama_embedder
@@ -158,10 +169,11 @@ def test_checkout_explanation_receives_both_callees(tmp_path, monkeypatch):
         model_name="fixture", model=embedding, embed_documents=embedding.get_text_embedding_batch,
     ))
 
-    def inspect_excerpts(result, model):
+    def inspect_excerpts(result, model, *, claims_out, metrics):
         owners = {hit.node.metadata["owner_symbol_id"] for hit in result.results}
         assert {"shop.billing.checkout", "shop.billing.make_item", "shop.billing.helper"} <= owners
         assert "shop.billing.calculate_total" not in owners
+        metrics["status"] = "answered"
         return "Fixture explanation"
 
     monkeypatch.setattr(answer, "generate_answer", inspect_excerpts)

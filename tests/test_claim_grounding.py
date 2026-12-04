@@ -1,0 +1,100 @@
+"""Regression tests for claim grounding in rag/answer.py.
+
+Natural-language claims that paraphrase the cited code must be accepted.
+Unsupported numbers, units, operators, negations and invented names must not.
+"""
+import json
+
+import pytest
+
+from codearchguard.rag.answer import ABSTENTION, _render_claims, _verify_claim
+
+BILLING = '''from shop.models import DiscountedItem
+
+def make_item(p):
+    return DiscountedItem(p)
+
+def checkout(p):
+    item = make_item(p)
+    return helper(item)
+
+def helper(item):
+    return item
+'''
+FIXTURE_BILLING = "def apply_discount(price):\n    return price * 0.9\n\n\ndef checkout(price):\n    return apply_discount(price)\n"
+ADR = "# Checkout latency\n\nbilling.checkout must finish within 200 ms.\n"
+TEST = "class TestCheckout:\n    def test_discount(self):\n        assert checkout(100) == 90\n"
+FLASK = (
+    'def get_flashed_messages(with_categories=False, category_filter=()):\n'
+    '    flashes = app_ctx._flashes\n'
+    '    if flashes is None:\n'
+    '        flashes = session.pop("_flashes") if "_flashes" in session else []\n'
+    '    if category_filter:\n'
+    '        flashes = list(filter(lambda f: f[0] in category_filter, flashes))\n'
+    '    return flashes'
+)
+
+
+def claim(text, quotes):
+    return {"text": text, "evidence_ids": list(quotes), "quotes": quotes}
+
+
+ACCEPTED = [
+    ("make_item calls DiscountedItem", {"E1": BILLING},
+     {"E1": "def make_item(p):\n    return DiscountedItem(p)"}),
+    ("The checkout function creates an item using make_item(p) and returns the result of helper(item).",
+     {"E1": BILLING}, {"E1": "def checkout(p):\n    item = make_item(p)\n    return helper(item)"}),
+    ("shop.models.DiscountedItem is instantiated in the make_item function in shop/billing.py",
+     {"E1": BILLING}, {"E1": "return DiscountedItem(p)"}),
+    ("The current checkout discount multiplies the price by 0.9",
+     {"E1": FIXTURE_BILLING}, {"E1": "def apply_discount(price):\n    return price * 0.9"}),
+    ("billing.checkout uses the discount and must finish within 200 ms.",
+     {"E1": ADR, "E2": FIXTURE_BILLING},
+     {"E1": "billing.checkout must finish within 200 ms.", "E2": "return apply_discount(price)"}),
+    ("You should run test_discount, and the checkout ADR sets a timing limit of 200 ms.",
+     {"E1": ADR, "E2": TEST},
+     {"E1": "billing.checkout must finish within 200 ms.",
+      "E2": "def test_discount(self):\n        assert checkout(100) == 90"}),
+    ("get_flashed_messages keeps only messages whose category is in category_filter",
+     {"E1": FLASK}, {"E1": "flashes = list(filter(lambda f: f[0] in category_filter, flashes))"}),
+]
+
+REJECTED = [
+    # Quote does not mention the claim at all, and the quantity is invented.
+    ("The discount is 50 percent.", {"E1": FIXTURE_BILLING}, {"E1": "def"}),
+    ("Returns price * 0.", {"E1": FIXTURE_BILLING}, {"E1": "return price * 0"}),
+    ("Returns price + 0.9.", {"E1": FIXTURE_BILLING}, {"E1": "return price * 0.9"}),
+    ("checkout must finish within 500 ms", {"E1": ADR}, {"E1": "billing.checkout must finish within 200 ms."}),
+    ("checkout must finish within 200 seconds", {"E1": ADR}, {"E1": "billing.checkout must finish within 200 ms."}),
+    ("checkout calls apply_tax", {"E1": FIXTURE_BILLING}, {"E1": "return apply_discount(price)"}),
+    ("billing.refund calls apply_discount", {"E1": FIXTURE_BILLING}, {"E1": "return apply_discount(price)"}),
+    ("checkout does not call apply_discount", {"E1": FIXTURE_BILLING}, {"E1": "return apply_discount(price)"}),
+    ("checkout calls apply_discount", {"E1": FIXTURE_BILLING}, {"E1": "return apply_discount(price, 3)"}),
+]
+
+
+@pytest.mark.parametrize("text, excerpts, quotes", ACCEPTED)
+def test_paraphrased_claims_grounded_in_their_quotes_are_accepted(text, excerpts, quotes):
+    _verify_claim(claim(text, quotes), excerpts)
+
+
+@pytest.mark.parametrize("text, excerpts, quotes", REJECTED)
+def test_unsupported_claims_are_rejected(text, excerpts, quotes):
+    with pytest.raises(ValueError):
+        _verify_claim(claim(text, quotes), excerpts)
+
+
+def test_rejected_claims_are_reported_with_a_reason_and_valid_claims_survive():
+    excerpts = {"E1": FIXTURE_BILLING}
+    good = claim("apply_discount multiplies the price by 0.9", {"E1": "return price * 0.9"})
+    bad = claim("checkout calls apply_tax", {"E1": "return apply_discount(price)"})
+    rejected = []
+    rendered = _render_claims(json.dumps({"claims": [good, bad]}), excerpts, rejected_out=rejected)
+    assert "apply_discount multiplies the price by 0.9 [E1]" in rendered
+    assert rendered.startswith("Partial answer")
+    assert len(rejected) == 1 and rejected[0]["claim"] == bad and "apply_tax" in rejected[0]["reason"]
+
+
+def test_every_claim_rejected_still_abstains():
+    bad = claim("The discount is 50 percent.", {"E1": "def"})
+    assert _render_claims(json.dumps({"claims": [bad]}), {"E1": FIXTURE_BILLING}) == ABSTENTION

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import ast
 from dataclasses import dataclass
 import re
+from threading import Lock
 from typing import TYPE_CHECKING
 
 from codearchguard.analysis.dependencies import compute_graph_blast_radius
@@ -22,6 +24,7 @@ class GraphScopedRetrievalResult:
     scoped_chunk_count: int
     total_chunk_count: int
     results: list[NodeWithScore]
+    shared_state_chunk_id: str | None = None
 
 
 def _chunk_mentions_blast_symbol(text: str, blast_symbols: set[str]) -> bool:
@@ -66,9 +69,63 @@ def filter_chunks_by_blast_radius(
 
 
 DEFAULT_TOP_K = 5
+_STATE_TERMS = re.compile(r"\b(?:entr(?:y|ies)|keys?|state|fields?|settings?)\b", re.I)
+_STATE_WRITES = re.compile(r"\b(?:writ(?:e|es|ten|ing)|set(?:s|ting)?|(?:stor|sav|updat)(?:e|es|ed|ing))\b", re.I)
+_STATE_READS = re.compile(
+    r"\b(?:read(?:s|ing)?|pop(?:s|ped|ping)?|(?:remov|delet|retriev|consum)(?:e|es|ed|ing)|"
+    r"(?:load|fetch)(?:s|ed|ing)?)\b", re.I,
+)
 
 
-def _dense_retriever(chunks, embedder, top_k, cache_embeddings):
+def _mapping_keys(text: str) -> tuple[set[tuple[str, str]], set[tuple[str, str]]]:
+    """Find reads and writes of literal keys in retained Python source."""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return set(), set()
+
+    reads, writes = set(), set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Subscript):
+            receiver, key = node.value, node.slice
+            keys = writes if isinstance(node.ctx, ast.Store) else reads
+        elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+              and node.func.attr in {"get", "pop", "setdefault"} and node.args):
+            receiver, key = node.func.value, node.args[0]
+            keys = writes if node.func.attr == "setdefault" else reads
+        else:
+            continue
+        if (isinstance(receiver, (ast.Name, ast.Attribute)) and isinstance(key, ast.Constant)
+                and isinstance(key.value, str)):
+            keys.add((ast.dump(receiver), key.value))
+    return reads, writes
+
+
+def _shared_state_candidates(query: str, chunks: list[Chunk], target: str, scope: set[str]) -> list[Chunk]:
+    """Find complementary key accesses in the target's source file on explicit read/write questions."""
+    if not all(pattern.search(query) for pattern in (_STATE_TERMS, _STATE_WRITES, _STATE_READS)):
+        return []
+
+    target_code = next((chunk for chunk in chunks
+                        if chunk.owner_symbol_id == target and chunk.source_type == "code"), None)
+    if target_code is None:
+        return []
+
+    reads, writes = _mapping_keys(target_code.text)
+    if not (writes or reads):
+        return []
+    candidates = []
+    for chunk in chunks:
+        if (chunk.source_type != "code" or chunk.source_file != target_code.source_file
+                or chunk.owner_symbol_id in scope):
+            continue
+        other_reads, other_writes = _mapping_keys(chunk.text)
+        if writes & other_reads or reads & other_writes:
+            candidates.append(chunk)
+    return candidates
+
+
+def _dense_index(chunks, embedder, cache_embeddings):
     from llama_index.core import VectorStoreIndex
     from codearchguard.rag.llama_vector_index import dense_nodes
 
@@ -78,14 +135,38 @@ def _dense_retriever(chunks, embedder, top_k, cache_embeddings):
 
         hydrate_scope_embeddings([n for n in nodes if n.embedding is None], embedder)
 
-    index = VectorStoreIndex(
+    return VectorStoreIndex(
         nodes=nodes,
         embed_model=embedder.model,
         show_progress=False,
     )
-    return index.as_retriever(
-        similarity_top_k=top_k
-    )
+
+
+def _dense_retriever(chunks, embedder, top_k, cache_embeddings):
+    return _dense_index(chunks, embedder, cache_embeddings).as_retriever(similarity_top_k=top_k)
+
+
+_global_index_lock = Lock()
+_global_index_entry = None
+
+
+def _global_index_for_snapshot(chunks, embedder):
+    from codearchguard.rag.prepared import embedding_model_key
+
+    global _global_index_entry
+    model_key = embedding_model_key(embedder)
+    if model_key is None:
+        return _dense_index(chunks, embedder, cache_embeddings=True)
+
+    model = embedder.model
+    with _global_index_lock:
+        if _global_index_entry is not None:
+            cached_chunks, cached_model, cached_model_key, index = _global_index_entry
+            if cached_chunks is chunks and cached_model is model and cached_model_key == model_key:
+                return index
+        index = _dense_index(chunks, embedder, cache_embeddings=True)
+        _global_index_entry = (chunks, model, model_key, index)
+        return index
 
 
 @dataclass
@@ -96,10 +177,16 @@ class GlobalRetrievalResult:
 
 
 def retrieve_global(query: str, chunks: list[Chunk], embedder: LlamaBGEEmbedder,
-                    similarity_top_k: int = DEFAULT_TOP_K) -> GlobalRetrievalResult:
+                    similarity_top_k: int = DEFAULT_TOP_K, *, reuse_index: bool = False) -> GlobalRetrievalResult:
     if not chunks:
         return GlobalRetrievalResult(query, [])
-    retriever = _dense_retriever(chunks, embedder, min(similarity_top_k, len(chunks)), True)
+    top_k = min(similarity_top_k, len(chunks))
+    if reuse_index:
+        # The index is read-only here. The retriever and its query state are per request.
+        index = _global_index_for_snapshot(chunks, embedder)
+        retriever = index.as_retriever(similarity_top_k=top_k)
+    else:
+        retriever = _dense_retriever(chunks, embedder, top_k, True)
     return GlobalRetrievalResult(query, retriever.retrieve(query))
 
 
@@ -160,6 +247,21 @@ def retrieve_graph_scoped(
 
     results = scoped_hybrid_retriever.retrieve(query)
 
+    shared_state_chunk_id = None
+    if similarity_top_k > 1:
+        candidates = _shared_state_candidates(query, chunks, start_symbol, blast_symbols)
+        if candidates:
+            # Reserve one existing evidence slot for a complementary code access.
+            extra = build_bm25_retriever(chunks=candidates, similarity_top_k=1).retrieve(query) if len(candidates) > 1 else []
+            if not extra:
+                from llama_index.core.schema import NodeWithScore
+                from codearchguard.rag.llama_vector_index import dense_nodes
+
+                # The literal access still matches if the question uses different terms.
+                extra = [NodeWithScore(node=dense_nodes(candidates[:1])[0])]
+            results = results[:similarity_top_k - 1] + extra
+            shared_state_chunk_id = extra[0].node.node_id
+
     return GraphScopedRetrievalResult(
         target_symbol=start_symbol,
         query=query,
@@ -167,4 +269,5 @@ def retrieve_graph_scoped(
         scoped_chunk_count=len(scoped_chunks),
         total_chunk_count=len(chunks),
         results=results,
+        shared_state_chunk_id=shared_state_chunk_id,
     )

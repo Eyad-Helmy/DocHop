@@ -1,0 +1,1508 @@
+{
+  "schema_version": 1,
+  "arm": "ask_repository",
+  "provider_mode": "live",
+  "top_k": null,
+  "runtime": {
+    "python": "3.14.0",
+    "platform": "Windows"
+  },
+  "repositories": {
+    "sample": {
+      "snapshot": "8a7c43877424d11e91b2c2bb0658fc9f84717a09bcf65e998631397f7a60d9f7",
+      "revision": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+      "chunks": 11,
+      "error": null,
+      "cold_index_ms": 321.95
+    },
+    "fixture": {
+      "snapshot": "0ef2eb535de641abceb420489aca7caa9349ae06a88bb2863d7bfe0fcebb7cfb",
+      "revision": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+      "chunks": 9,
+      "error": null,
+      "cold_index_ms": 197.62
+    },
+    "flask": {
+      "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+      "revision": "49943b5a94413a530761350f04e896f76e8d620e",
+      "chunks": 2589,
+      "error": null,
+      "cold_index_ms": 6956.98
+    }
+  },
+  "cases": [
+    {
+      "case": "sample-who-calls-discounted-item",
+      "repository": "sample",
+      "question": "Who calls DiscountedItem?",
+      "selected_symbol": null,
+      "route": "graph",
+      "route_reason": "Direct callers come from recorded call and initializer sites.",
+      "operation": "callers",
+      "resolved_symbol": "shop.models.DiscountedItem",
+      "snapshot": "8a7c43877424d11e91b2c2bb0658fc9f84717a09bcf65e998631397f7a60d9f7",
+      "revision": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+      "status": "answered",
+      "explanation_status": null,
+      "answer": "shop.billing.make_item (shop/billing.py:5) constructs shop.models.DiscountedItem.",
+      "error": null,
+      "evidence": [
+        {
+          "id": "G1",
+          "symbol": "shop.billing.make_item",
+          "file": "shop/billing.py",
+          "start": 5,
+          "end": 5,
+          "excerpt": "    return DiscountedItem(p)"
+        }
+      ],
+      "abstention_correct": true,
+      "claims": [],
+      "test_selectors": [],
+      "elapsed_ms": 162.32,
+      "timings_ms": {
+        "preparation": 82.92,
+        "graph_lookup": 0.01
+      },
+      "warm_retrieval_ms": null,
+      "embedding_model": null,
+      "provider_call_count": 0,
+      "provider_calls": [],
+      "expected": {
+        "symbol": "shop.models.DiscountedItem",
+        "answer": "shop.billing.make_item constructs DiscountedItem at shop/billing.py:5.",
+        "spans": [
+          [
+            "shop/billing.py",
+            4,
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "case": "sample-callers-of-discounted-item",
+      "repository": "sample",
+      "question": "Callers of DiscountedItem",
+      "selected_symbol": null,
+      "route": "graph",
+      "route_reason": "Direct callers come from recorded call and initializer sites.",
+      "operation": "callers",
+      "resolved_symbol": "shop.models.DiscountedItem",
+      "snapshot": "8a7c43877424d11e91b2c2bb0658fc9f84717a09bcf65e998631397f7a60d9f7",
+      "revision": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+      "status": "answered",
+      "explanation_status": null,
+      "answer": "shop.billing.make_item (shop/billing.py:5) constructs shop.models.DiscountedItem.",
+      "error": null,
+      "evidence": [
+        {
+          "id": "G1",
+          "symbol": "shop.billing.make_item",
+          "file": "shop/billing.py",
+          "start": 5,
+          "end": 5,
+          "excerpt": "    return DiscountedItem(p)"
+        }
+      ],
+      "abstention_correct": true,
+      "claims": [],
+      "test_selectors": [],
+      "elapsed_ms": 163.29,
+      "timings_ms": {
+        "preparation": 81.27,
+        "graph_lookup": 0.01
+      },
+      "warm_retrieval_ms": null,
+      "embedding_model": null,
+      "provider_call_count": 0,
+      "provider_calls": [],
+      "expected": {
+        "symbol": "shop.models.DiscountedItem",
+        "answer": "shop.billing.make_item constructs DiscountedItem at shop/billing.py:5.",
+        "spans": [
+          [
+            "shop/billing.py",
+            4,
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "case": "sample-how-checkout-works",
+      "repository": "sample",
+      "question": "How does checkout work?",
+      "selected_symbol": null,
+      "route": "hybrid",
+      "route_reason": "Explanation uses the symbol and its downstream dependencies.",
+      "operation": "explain",
+      "resolved_symbol": "shop.billing.checkout",
+      "snapshot": "8a7c43877424d11e91b2c2bb0658fc9f84717a09bcf65e998631397f7a60d9f7",
+      "revision": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+      "status": "abstained",
+      "explanation_status": null,
+      "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] shop/billing.py:7-9\n[E2] shop/models.py:5-7\n[E3] shop/models.py:2-3\n[E4] shop/billing.py:11-12\n[E5] shop/billing.py:4-5",
+      "error": null,
+      "evidence": [
+        {
+          "id": "E1",
+          "file": "shop/billing.py",
+          "start": 7,
+          "end": 9,
+          "excerpt": "def checkout(p):\n    item = make_item(p)\n    return helper(item)"
+        },
+        {
+          "id": "E2",
+          "file": "shop/models.py",
+          "start": 5,
+          "end": 7,
+          "excerpt": "class DiscountedItem(Item):"
+        },
+        {
+          "id": "E3",
+          "file": "shop/models.py",
+          "start": 2,
+          "end": 3,
+          "excerpt": "def __init__(self, price):\n        self.price = price"
+        },
+        {
+          "id": "E4",
+          "file": "shop/billing.py",
+          "start": 11,
+          "end": 12,
+          "excerpt": "def helper(item):\n    return item"
+        },
+        {
+          "id": "E5",
+          "file": "shop/billing.py",
+          "start": 4,
+          "end": 5,
+          "excerpt": "def make_item(p):\n    return DiscountedItem(p)"
+        }
+      ],
+      "abstention_correct": false,
+      "claims": [],
+      "test_selectors": [],
+      "elapsed_ms": 39102.45,
+      "timings_ms": {
+        "preparation": 81.72,
+        "embedding_import": 35038.71,
+        "embedding_init": 598.03,
+        "retrieval": 582.07,
+        "provider_import": 924.09,
+        "provider_request": 1670.88,
+        "generation": 2595.74
+      },
+      "warm_retrieval_ms": null,
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "provider_call_count": 1,
+      "provider_calls": [
+        {
+          "model": "openrouter/google/gemma-4-26b-a4b-it",
+          "status": "response",
+          "retries_configured": 0,
+          "reported_model": "google/gemma-4-26b-a4b-it",
+          "usage": {
+            "input_tokens": 322,
+            "output_tokens": 75,
+            "cached_input_tokens": 0,
+            "billed_tokens": null,
+            "billed_input_tokens": null,
+            "billed_output_tokens": null,
+            "reported_cost": 5.47e-05
+          }
+        }
+      ],
+      "expected": {
+        "symbol": "shop.billing.checkout",
+        "answer": "checkout calls make_item to construct a DiscountedItem, then returns the same object through helper.",
+        "spans": [
+          [
+            "shop/billing.py",
+            4,
+            12
+          ]
+        ]
+      }
+    },
+    {
+      "case": "sample-discount-change",
+      "repository": "sample",
+      "question": "What breaks if I change the discount?",
+      "selected_symbol": null,
+      "route": null,
+      "route_reason": null,
+      "operation": null,
+      "resolved_symbol": null,
+      "snapshot": "8a7c43877424d11e91b2c2bb0658fc9f84717a09bcf65e998631397f7a60d9f7",
+      "revision": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+      "status": "clarification",
+      "explanation_status": null,
+      "answer": "Which repository symbol do you mean by \"discount\"? Enter its Python name.",
+      "error": null,
+      "evidence": [],
+      "abstention_correct": null,
+      "claims": [],
+      "test_selectors": [],
+      "elapsed_ms": 88.93,
+      "timings_ms": {
+        "preparation": 87.32
+      },
+      "warm_retrieval_ms": null,
+      "embedding_model": null,
+      "provider_call_count": 0,
+      "provider_calls": [],
+      "expected": {
+        "symbol": "shop.models.DiscountedItem.total",
+        "answer": "Changing the multiplier changes the value returned by DiscountedItem.total. No code in the sample calls total, and checkout returns the item without calculating total.",
+        "spans": [
+          [
+            "shop/models.py",
+            5,
+            7
+          ],
+          [
+            "shop/billing.py",
+            4,
+            12
+          ]
+        ]
+      }
+    },
+    {
+      "case": "discount",
+      "repository": "fixture",
+      "question": "How does the current checkout discount change the price?",
+      "selected_symbol": null,
+      "route": "vector",
+      "route_reason": "A repository-wide question searches all indexed excerpts.",
+      "operation": null,
+      "resolved_symbol": null,
+      "snapshot": "0ef2eb535de641abceb420489aca7caa9349ae06a88bb2863d7bfe0fcebb7cfb",
+      "revision": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+      "status": "abstained",
+      "explanation_status": null,
+      "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] billing.py:1-2\n[E2] billing.py:5-6\n[E3] test_billing.py:5-6\n[E4] test_billing.py:9-10\n[E5] billing.py:10-10",
+      "error": null,
+      "evidence": [
+        {
+          "id": "E1",
+          "file": "billing.py",
+          "start": 1,
+          "end": 2,
+          "excerpt": "def apply_discount(price):\n    return price * 0.9"
+        },
+        {
+          "id": "E2",
+          "file": "billing.py",
+          "start": 5,
+          "end": 6,
+          "excerpt": "def checkout(price):\n    return apply_discount(price)"
+        },
+        {
+          "id": "E3",
+          "file": "test_billing.py",
+          "start": 5,
+          "end": 6,
+          "excerpt": "def test_discount(self):\n        assert checkout(100) == 90"
+        },
+        {
+          "id": "E4",
+          "file": "test_billing.py",
+          "start": 9,
+          "end": 10,
+          "excerpt": "def test_archive():\n    assert archive_price(2.567) == 2.57"
+        },
+        {
+          "id": "E5",
+          "file": "billing.py",
+          "start": 10,
+          "end": 10,
+          "excerpt": "Historical price calculation for archived orders."
+        }
+      ],
+      "abstention_correct": false,
+      "claims": [],
+      "test_selectors": [],
+      "elapsed_ms": 1845.93,
+      "timings_ms": {
+        "preparation": 83.36,
+        "embedding_import": 0.0,
+        "embedding_init": 0.0,
+        "retrieval": 174.07,
+        "provider_import": 0.01,
+        "provider_request": 1403.71,
+        "generation": 1404.29
+      },
+      "warm_retrieval_ms": null,
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "provider_call_count": 1,
+      "provider_calls": [
+        {
+          "model": "openrouter/google/gemma-4-26b-a4b-it",
+          "status": "response",
+          "retries_configured": 0,
+          "reported_model": "google/gemma-4-26b-a4b-it",
+          "usage": {
+            "input_tokens": 353,
+            "output_tokens": 121,
+            "cached_input_tokens": 4,
+            "billed_tokens": null,
+            "billed_input_tokens": null,
+            "billed_output_tokens": null,
+            "reported_cost": 7.5683e-05
+          }
+        }
+      ],
+      "expected": {
+        "symbol": "billing.apply_discount",
+        "gold": [
+          [
+            "billing.py",
+            "return price * 0.9"
+          ]
+        ]
+      }
+    },
+    {
+      "case": "impact",
+      "repository": "fixture",
+      "question": "Which caller uses this discount and what latency constraint applies to that caller?",
+      "selected_symbol": null,
+      "route": "vector",
+      "route_reason": "A repository-wide question searches all indexed excerpts.",
+      "operation": null,
+      "resolved_symbol": null,
+      "snapshot": "0ef2eb535de641abceb420489aca7caa9349ae06a88bb2863d7bfe0fcebb7cfb",
+      "revision": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+      "status": "abstained",
+      "explanation_status": null,
+      "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] billing.py:1-2\n[E2] adr.md:1-1\n[E3] test_billing.py:5-6\n[E4] adr.md:3-3\n[E5] billing.py:5-6",
+      "error": null,
+      "evidence": [
+        {
+          "id": "E1",
+          "file": "billing.py",
+          "start": 1,
+          "end": 2,
+          "excerpt": "def apply_discount(price):\n    return price * 0.9"
+        },
+        {
+          "id": "E2",
+          "file": "adr.md",
+          "start": 1,
+          "end": 1,
+          "excerpt": "# Checkout latency"
+        },
+        {
+          "id": "E3",
+          "file": "test_billing.py",
+          "start": 5,
+          "end": 6,
+          "excerpt": "def test_discount(self):\n        assert checkout(100) == 90"
+        },
+        {
+          "id": "E4",
+          "file": "adr.md",
+          "start": 3,
+          "end": 3,
+          "excerpt": "billing.checkout must finish within 200 ms."
+        },
+        {
+          "id": "E5",
+          "file": "billing.py",
+          "start": 5,
+          "end": 6,
+          "excerpt": "def checkout(price):\n    return apply_discount(price)"
+        }
+      ],
+      "abstention_correct": false,
+      "claims": [],
+      "test_selectors": [],
+      "elapsed_ms": 1088.94,
+      "timings_ms": {
+        "preparation": 81.98,
+        "embedding_import": 0.0,
+        "embedding_init": 0.0,
+        "retrieval": 25.76,
+        "provider_import": 0.01,
+        "provider_request": 803.75,
+        "generation": 804.21
+      },
+      "warm_retrieval_ms": 25.76,
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "provider_call_count": 1,
+      "provider_calls": [
+        {
+          "model": "openrouter/google/gemma-4-26b-a4b-it",
+          "status": "response",
+          "retries_configured": 0,
+          "reported_model": "google/gemma-4-26b-a4b-it",
+          "usage": {
+            "input_tokens": 313,
+            "output_tokens": 80,
+            "cached_input_tokens": 0,
+            "billed_tokens": null,
+            "billed_input_tokens": null,
+            "billed_output_tokens": null,
+            "reported_cost": 4.977e-05
+          }
+        }
+      ],
+      "expected": {
+        "symbol": "billing.apply_discount",
+        "gold": [
+          [
+            "billing.py",
+            "return apply_discount(price)"
+          ],
+          [
+            "adr.md",
+            "must finish within 200 ms"
+          ]
+        ],
+        "caller": "billing.checkout",
+        "test": "test_billing.py::TestCheckout::test_discount"
+      }
+    },
+    {
+      "case": "missing-rationale",
+      "repository": "fixture",
+      "question": "Which ADR approved the choice of a ten percent discount?",
+      "selected_symbol": null,
+      "route": "vector",
+      "route_reason": "A repository-wide question searches all indexed excerpts.",
+      "operation": null,
+      "resolved_symbol": null,
+      "snapshot": "0ef2eb535de641abceb420489aca7caa9349ae06a88bb2863d7bfe0fcebb7cfb",
+      "revision": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+      "status": "abstained",
+      "explanation_status": null,
+      "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] billing.py:1-2\n[E2] test_billing.py:5-6\n[E3] billing.py:5-6\n[E4] adr.md:3-3\n[E5] test_billing.py:9-10",
+      "error": null,
+      "evidence": [
+        {
+          "id": "E1",
+          "file": "billing.py",
+          "start": 1,
+          "end": 2,
+          "excerpt": "def apply_discount(price):\n    return price * 0.9"
+        },
+        {
+          "id": "E2",
+          "file": "test_billing.py",
+          "start": 5,
+          "end": 6,
+          "excerpt": "def test_discount(self):\n        assert checkout(100) == 90"
+        },
+        {
+          "id": "E3",
+          "file": "billing.py",
+          "start": 5,
+          "end": 6,
+          "excerpt": "def checkout(price):\n    return apply_discount(price)"
+        },
+        {
+          "id": "E4",
+          "file": "adr.md",
+          "start": 3,
+          "end": 3,
+          "excerpt": "billing.checkout must finish within 200 ms."
+        },
+        {
+          "id": "E5",
+          "file": "test_billing.py",
+          "start": 9,
+          "end": 10,
+          "excerpt": "def test_archive():\n    assert archive_price(2.567) == 2.57"
+        }
+      ],
+      "abstention_correct": true,
+      "claims": [],
+      "test_selectors": [],
+      "elapsed_ms": 688.63,
+      "timings_ms": {
+        "preparation": 80.97,
+        "embedding_import": 0.0,
+        "embedding_init": 0.0,
+        "retrieval": 23.59,
+        "provider_import": 0.01,
+        "provider_request": 407.83,
+        "generation": 407.99
+      },
+      "warm_retrieval_ms": 23.59,
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "provider_call_count": 1,
+      "provider_calls": [
+        {
+          "model": "openrouter/google/gemma-4-26b-a4b-it",
+          "status": "response",
+          "retries_configured": 0,
+          "reported_model": "google/gemma-4-26b-a4b-it",
+          "usage": {
+            "input_tokens": 338,
+            "output_tokens": 6,
+            "cached_input_tokens": 0,
+            "billed_tokens": null,
+            "billed_input_tokens": null,
+            "billed_output_tokens": null,
+            "reported_cost": 2.4165e-05
+          }
+        }
+      ],
+      "expected": {
+        "symbol": "billing.apply_discount",
+        "gold": [],
+        "expect_abstention": true
+      }
+    },
+    {
+      "case": "flash-storage",
+      "repository": "flask",
+      "question": "Which session entry does flash write, and which helper removes that entry when loading messages?",
+      "selected_symbol": null,
+      "route": "vector",
+      "route_reason": "A repository-wide question searches all indexed excerpts.",
+      "operation": null,
+      "resolved_symbol": null,
+      "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+      "revision": "49943b5a94413a530761350f04e896f76e8d620e",
+      "status": "abstained",
+      "explanation_status": null,
+      "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] src/flask/helpers.py:326-357\n[E2] src/flask/helpers.py:327-329\n[E3] src/flask/helpers.py:360-399\n[E4] src/flask/helpers.py:363-367\n[E5] tests/test_signals.py:139-160",
+      "error": null,
+      "evidence": [
+        {
+          "id": "E1",
+          "file": "src/flask/helpers.py",
+          "start": 326,
+          "end": 357,
+          "excerpt": "def flash(message: str, category: str = \"message\") -> None:\n    # Original implementation:\n    #\n    #     session.setdefault('_flashes', []).append((category, message))\n    #\n    # This assumed that changes made to mutable structures in the session are\n    # always in sync with the session object, which is not true for session\n    # implementations that use external storage for keeping their keys/values.\n    flashes = session.get(\"_flashes\", [])\n    flashes.append((category, message))\n    session[\"_flashes\"] = flashes\n    app = current_app._get_current_object()\n    message_flashed.send(\n        app,\n        _async_wrapper=app.ensure_sync,\n        message=message,\n        category=category,\n    )"
+        },
+        {
+          "id": "E2",
+          "file": "src/flask/helpers.py",
+          "start": 327,
+          "end": 329,
+          "excerpt": "Flashes a message to the next request.  In order to remove the\nflashed message from the session and to display it to the user,\nthe template has to call :func:`get_flashed_messages`."
+        },
+        {
+          "id": "E3",
+          "file": "src/flask/helpers.py",
+          "start": 360,
+          "end": 399,
+          "excerpt": "def get_flashed_messages(\n    with_categories: bool = False, category_filter: t.Iterable[str] = ()\n) -> list[str] | list[tuple[str, str]]:\n    flashes = app_ctx._flashes\n    if flashes is None:\n        flashes = session.pop(\"_flashes\") if \"_flashes\" in session else []\n        app_ctx._flashes = flashes\n    if category_filter:\n        flashes = list(filter(lambda f: f[0] in category_filter, flashes))\n    if not with_categories:\n        return [x[1] for x in flashes]\n    return flashes"
+        },
+        {
+          "id": "E4",
+          "file": "src/flask/helpers.py",
+          "start": 363,
+          "end": 367,
+          "excerpt": "Pulls all flashed messages from the session and returns them.\nFurther calls in the same request to the function will return\nthe same messages.  By default just the messages are returned,\nbut when `with_categories` is set to ``True``, the return value will\nbe a list of tuples in the form ``(category, message)`` instead."
+        },
+        {
+          "id": "E5",
+          "file": "tests/test_signals.py",
+          "start": 139,
+          "end": 160,
+          "excerpt": "def test_flash_signal(app):\n    @app.route(\"/\")\n    def index():\n        flask.flash(\"This is a flash message\", category=\"notice\")\n        return flask.redirect(\"/other\")\n\n    recorded = []\n\n    def record(sender, message, category):\n        recorded.append((message, category))\n\n    flask.message_flashed.connect(record, app)\n    try:\n        client = app.test_client()\n        with client.session_transaction():\n            client.get(\"/\")\n            assert len(recorded) == 1\n            message, category = recorded[0]\n            assert message == \"This is a flash message\"\n            assert category == \"notice\"\n    finally:\n        flask.message_flashed.disconnect(record, app)"
+        }
+      ],
+      "abstention_correct": false,
+      "claims": [],
+      "test_selectors": [],
+      "elapsed_ms": 166943.23,
+      "timings_ms": {
+        "preparation": 194.75,
+        "embedding_import": 0.0,
+        "embedding_init": 0.0,
+        "retrieval": 164982.26,
+        "provider_import": 0.01,
+        "provider_request": 1453.98,
+        "generation": 1455.13
+      },
+      "warm_retrieval_ms": null,
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "provider_call_count": 1,
+      "provider_calls": [
+        {
+          "model": "openrouter/google/gemma-4-26b-a4b-it",
+          "status": "response",
+          "retries_configured": 0,
+          "reported_model": "google/gemma-4-26b-a4b-it",
+          "usage": {
+            "input_tokens": 938,
+            "output_tokens": 138,
+            "cached_input_tokens": 0,
+            "billed_tokens": null,
+            "billed_input_tokens": null,
+            "billed_output_tokens": null,
+            "reported_cost": 9.4365e-05
+          }
+        }
+      ],
+      "expected": {
+        "symbol": "flask.helpers.flash",
+        "gold": [
+          [
+            "src/flask/helpers.py",
+            "session[\"_flashes\"] = flashes"
+          ],
+          [
+            "src/flask/helpers.py",
+            "session.pop(\"_flashes\")"
+          ]
+        ]
+      }
+    },
+    {
+      "case": "flash-filter",
+      "repository": "flask",
+      "question": "How are flashed messages restricted to the requested categories?",
+      "selected_symbol": null,
+      "route": "vector",
+      "route_reason": "A repository-wide question searches all indexed excerpts.",
+      "operation": null,
+      "resolved_symbol": null,
+      "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+      "revision": "49943b5a94413a530761350f04e896f76e8d620e",
+      "status": "abstained",
+      "explanation_status": null,
+      "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] src/flask/helpers.py:369-372\n[E2] src/flask/helpers.py:387-389\n[E3] src/flask/helpers.py:363-367\n[E4] src/flask/helpers.py:374-377\n[E5] src/flask/helpers.py:360-399",
+      "error": null,
+      "evidence": [
+        {
+          "id": "E1",
+          "file": "src/flask/helpers.py",
+          "start": 369,
+          "end": 372,
+          "excerpt": "Filter the flashed messages to one or more categories by providing those\ncategories in `category_filter`.  This allows rendering categories in\nseparate html blocks.  The `with_categories` and `category_filter`\narguments are distinct:"
+        },
+        {
+          "id": "E2",
+          "file": "src/flask/helpers.py",
+          "start": 387,
+          "end": 389,
+          "excerpt": ":param with_categories: set to ``True`` to also receive categories.\n:param category_filter: filter of categories to limit return values.  Only\n                        categories in the list will be returned."
+        },
+        {
+          "id": "E3",
+          "file": "src/flask/helpers.py",
+          "start": 363,
+          "end": 367,
+          "excerpt": "Pulls all flashed messages from the session and returns them.\nFurther calls in the same request to the function will return\nthe same messages.  By default just the messages are returned,\nbut when `with_categories` is set to ``True``, the return value will\nbe a list of tuples in the form ``(category, message)`` instead."
+        },
+        {
+          "id": "E4",
+          "file": "src/flask/helpers.py",
+          "start": 374,
+          "end": 377,
+          "excerpt": "* `with_categories` controls whether categories are returned with message\n  text (``True`` gives a tuple, where ``False`` gives just the message text).\n* `category_filter` filters the messages down to only those matching the\n  provided categories."
+        },
+        {
+          "id": "E5",
+          "file": "src/flask/helpers.py",
+          "start": 360,
+          "end": 399,
+          "excerpt": "def get_flashed_messages(\n    with_categories: bool = False, category_filter: t.Iterable[str] = ()\n) -> list[str] | list[tuple[str, str]]:\n    flashes = app_ctx._flashes\n    if flashes is None:\n        flashes = session.pop(\"_flashes\") if \"_flashes\" in session else []\n        app_ctx._flashes = flashes\n    if category_filter:\n        flashes = list(filter(lambda f: f[0] in category_filter, flashes))\n    if not with_categories:\n        return [x[1] for x in flashes]\n    return flashes"
+        }
+      ],
+      "abstention_correct": false,
+      "claims": [],
+      "test_selectors": [],
+      "elapsed_ms": 3051.41,
+      "timings_ms": {
+        "preparation": 208.62,
+        "embedding_import": 0.0,
+        "embedding_init": 0.01,
+        "retrieval": 785.97,
+        "provider_import": 0.01,
+        "provider_request": 1872.84,
+        "generation": 1874.02
+      },
+      "warm_retrieval_ms": 785.97,
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "provider_call_count": 1,
+      "provider_calls": [
+        {
+          "model": "openrouter/google/gemma-4-26b-a4b-it",
+          "status": "response",
+          "retries_configured": 0,
+          "reported_model": "google/gemma-4-26b-a4b-it",
+          "usage": {
+            "input_tokens": 654,
+            "output_tokens": 226,
+            "cached_input_tokens": 0,
+            "billed_tokens": null,
+            "billed_input_tokens": null,
+            "billed_output_tokens": null,
+            "reported_cost": 0.0001332
+          }
+        }
+      ],
+      "expected": {
+        "symbol": "flask.helpers.get_flashed_messages",
+        "gold": [
+          [
+            "src/flask/helpers.py",
+            "f[0] in category_filter"
+          ]
+        ]
+      }
+    },
+    {
+      "case": "dispatch",
+      "repository": "flask",
+      "question": "How does Flask dispatch a matched endpoint to its view and pass the route arguments?",
+      "selected_symbol": null,
+      "route": "vector",
+      "route_reason": "A repository-wide question searches all indexed excerpts.",
+      "operation": null,
+      "resolved_symbol": null,
+      "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+      "revision": "49943b5a94413a530761350f04e896f76e8d620e",
+      "status": "abstained",
+      "explanation_status": null,
+      "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] src/flask/ctx.py:406-407\n[E2] src/flask/app.py:993-1021\n[E3] src/flask/cli.py:1060-1106\n[E4] src/flask/views.py:182-191\n[E5] src/flask/views.py:16-135",
+      "error": null,
+      "evidence": [
+        {
+          "id": "E1",
+          "file": "src/flask/ctx.py",
+          "start": 406,
+          "end": 407,
+          "excerpt": "Apply routing to the current request, storing either the matched\nendpoint and args, or a routing exception."
+        },
+        {
+          "id": "E2",
+          "file": "src/flask/app.py",
+          "start": 993,
+          "end": 1021,
+          "excerpt": "def dispatch_request(self, ctx: AppContext) -> ft.ResponseReturnValue:\n        req = ctx.request\n\n        if req.routing_exception is not None:\n            self.raise_routing_exception(req)\n        rule: Rule = req.url_rule  # type: ignore[assignment]\n        # if we provide automatic options for this URL and the\n        # request came with the OPTIONS method, reply automatically\n        if (\n            getattr(rule, \"provide_automatic_options\", False)\n            and req.method == \"OPTIONS\"\n        ):\n            return self.make_default_options_response(ctx)\n        # otherwise dispatch to the handler for that endpoint\n        view_args: dict[str, t.Any] = req.view_args  # type: ignore[assignment]\n        return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]"
+        },
+        {
+          "id": "E3",
+          "file": "src/flask/cli.py",
+          "start": 1060,
+          "end": 1106,
+          "excerpt": "def routes_command(sort: str, all_methods: bool) -> None:\n    rules = list(current_app.url_map.iter_rules())\n\n    if not rules:\n        click.echo(\"No routes were registered.\")\n        return\n\n    ignored_methods = set() if all_methods else {\"HEAD\", \"OPTIONS\"}\n    host_matching = current_app.url_map.host_matching\n    has_domain = any(rule.host if host_matching else rule.subdomain for rule in rules)\n    rows = []\n\n    for rule in rules:\n        row = [\n            rule.endpoint,\n            \", \".join(sorted((rule.methods or set()) - ignored_methods)),\n        ]\n\n        if has_domain:\n            row.append((rule.host if host_matching else rule.subdomain) or \"\")\n\n        row.append(rule.rule)\n        rows.append(row)\n\n    headers = [\"Endpoint\", \"Methods\"]\n    sorts = [\"endpoint\", \"methods\"]\n\n    if has_domain:\n        headers.append(\"Host\" if host_matching else \"Subdomain\")\n        sorts.append(\"domain\")\n\n    headers.append(\"Rule\")\n    sorts.append(\"rule\")\n\n    try:\n        rows.sort(key=itemgetter(sorts.index(sort)))\n    except ValueError:\n        pass\n\n    rows.insert(0, headers)\n    widths = [max(len(row[i]) for row in rows) for i in range(len(headers))]\n    rows.insert(1, [\"-\" * w for w in widths])\n    template = \"  \".join(f\"{{{i}:<{w}}}\" for i, w in enumerate(widths))\n\n    for row in rows:\n        click.echo(template.format(*row))"
+        },
+        {
+          "id": "E4",
+          "file": "src/flask/views.py",
+          "start": 182,
+          "end": 191,
+          "excerpt": "def dispatch_request(self, **kwargs: t.Any) -> ft.ResponseReturnValue:\n        meth = getattr(self, request.method.lower(), None)\n\n        # If the request method is HEAD and we don't have a handler for it\n        # retry with GET.\n        if meth is None and request.method == \"HEAD\":\n            meth = getattr(self, \"get\", None)\n\n        assert meth is not None, f\"Unimplemented method {request.method!r}\"\n        return current_app.ensure_sync(meth)(**kwargs)  # type: ignore[no-any-return]"
+        },
+        {
+          "id": "E5",
+          "file": "src/flask/views.py",
+          "start": 16,
+          "end": 135,
+          "excerpt": "class View:\n\n    #: The methods this view is registered for. Uses the same default\n    #: (``[\"GET\", \"HEAD\", \"OPTIONS\"]``) as ``route`` and\n    #: ``add_url_rule`` by default.\n    methods: t.ClassVar[t.Collection[str] | None] = None\n\n    #: Control whether the ``OPTIONS`` method is handled automatically.\n    #: Uses the same default (``True``) as ``route`` and\n    #: ``add_url_rule`` by default.\n    provide_automatic_options: t.ClassVar[bool | None] = None\n\n    #: A list of decorators to apply, in order, to the generated view\n    #: function. Remember that ``@decorator`` syntax is applied bottom\n    #: to top, so the first decorator in the list would be the bottom\n    #: decorator.\n    #:\n    #: .. versionadded:: 0.8\n    decorators: t.ClassVar[list[t.Callable[..., t.Any]]] = []\n\n    #: Create a new instance of this view class for every request by\n    #: default. If a view subclass sets this to ``False``, the same\n    #: instance is used for every request.\n    #:\n    #: A single instance is more efficient, especially if complex setup\n    #: is done during init. However, storing data on ``self`` is no\n    #: longer safe across requests, and :data:`~flask.g` should be used\n    #: instead.\n    #:\n    #: .. versionadded:: 2.2\n    init_every_request: t.ClassVar[bool] = True"
+        }
+      ],
+      "abstention_correct": false,
+      "claims": [],
+      "test_selectors": [],
+      "elapsed_ms": 1948.17,
+      "timings_ms": {
+        "preparation": 149.45,
+        "embedding_import": 0.0,
+        "embedding_init": 0.0,
+        "retrieval": 807.44,
+        "provider_import": 0.01,
+        "provider_request": 804.43,
+        "generation": 805.27
+      },
+      "warm_retrieval_ms": 807.44,
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "provider_call_count": 1,
+      "provider_calls": [
+        {
+          "model": "openrouter/google/gemma-4-26b-a4b-it",
+          "status": "response",
+          "retries_configured": 0,
+          "reported_model": "google/gemma-4-26b-a4b-it",
+          "usage": {
+            "input_tokens": 1502,
+            "output_tokens": 115,
+            "cached_input_tokens": 0,
+            "billed_tokens": null,
+            "billed_input_tokens": null,
+            "billed_output_tokens": null,
+            "reported_cost": 0.00016623
+          }
+        }
+      ],
+      "expected": {
+        "symbol": "flask.app.Flask.dispatch_request",
+        "gold": [
+          [
+            "src/flask/app.py",
+            "self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)"
+          ]
+        ]
+      }
+    },
+    {
+      "case": "holdout-discounted-item-instantiation",
+      "repository": "sample",
+      "question": "Where do we instantiate shop.models.DiscountedItem?",
+      "selected_symbol": null,
+      "route": "vector",
+      "route_reason": "A repository-wide question searches all indexed excerpts.",
+      "operation": null,
+      "resolved_symbol": null,
+      "snapshot": "8a7c43877424d11e91b2c2bb0658fc9f84717a09bcf65e998631397f7a60d9f7",
+      "revision": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+      "status": "abstained",
+      "explanation_status": null,
+      "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] shop/models.py:5-7\n[E2] shop/models.py:6-7\n[E3] shop/billing.py:4-5\n[E4] shop/models.py:2-3\n[E5] shop/models.py:1-3",
+      "error": null,
+      "evidence": [
+        {
+          "id": "E1",
+          "file": "shop/models.py",
+          "start": 5,
+          "end": 7,
+          "excerpt": "class DiscountedItem(Item):"
+        },
+        {
+          "id": "E2",
+          "file": "shop/models.py",
+          "start": 6,
+          "end": 7,
+          "excerpt": "def total(self):\n        return self.price * 0.9"
+        },
+        {
+          "id": "E3",
+          "file": "shop/billing.py",
+          "start": 4,
+          "end": 5,
+          "excerpt": "def make_item(p):\n    return DiscountedItem(p)"
+        },
+        {
+          "id": "E4",
+          "file": "shop/models.py",
+          "start": 2,
+          "end": 3,
+          "excerpt": "def __init__(self, price):\n        self.price = price"
+        },
+        {
+          "id": "E5",
+          "file": "shop/models.py",
+          "start": 1,
+          "end": 3,
+          "excerpt": "class Item:"
+        }
+      ],
+      "abstention_correct": false,
+      "claims": [],
+      "test_selectors": [],
+      "elapsed_ms": 1055.06,
+      "timings_ms": {
+        "preparation": 95.73,
+        "embedding_import": 0.0,
+        "embedding_init": 0.0,
+        "retrieval": 131.39,
+        "provider_import": 0.01,
+        "provider_request": 633.54,
+        "generation": 633.93
+      },
+      "warm_retrieval_ms": 131.39,
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "provider_call_count": 1,
+      "provider_calls": [
+        {
+          "model": "openrouter/google/gemma-4-26b-a4b-it",
+          "status": "response",
+          "retries_configured": 0,
+          "reported_model": "google/gemma-4-26b-a4b-it",
+          "usage": {
+            "input_tokens": 317,
+            "output_tokens": 57,
+            "cached_input_tokens": 0,
+            "billed_tokens": null,
+            "billed_input_tokens": null,
+            "billed_output_tokens": null,
+            "reported_cost": 4.392e-05
+          }
+        }
+      ],
+      "expected": {
+        "operation": "callers",
+        "symbol": "shop.models.DiscountedItem",
+        "answer": "shop.billing.make_item constructs the item on line 5.",
+        "facts": [
+          "shop.billing.make_item is the direct caller",
+          "shop/billing.py:5 contains the constructor call"
+        ],
+        "spans": [
+          [
+            "shop/billing.py",
+            4,
+            5
+          ]
+        ],
+        "test_selectors": []
+      }
+    },
+    {
+      "case": "holdout-checkout-return-value",
+      "repository": "sample",
+      "question": "What does checkout hand back, and what code creates it?",
+      "selected_symbol": null,
+      "route": "vector",
+      "route_reason": "A repository-wide question searches all indexed excerpts.",
+      "operation": null,
+      "resolved_symbol": null,
+      "snapshot": "8a7c43877424d11e91b2c2bb0658fc9f84717a09bcf65e998631397f7a60d9f7",
+      "revision": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+      "status": "abstained",
+      "explanation_status": null,
+      "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] shop/billing.py:7-9\n[E2] shop/billing.py:4-5\n[E3] shop/billing.py:11-12\n[E4] shop/billing.py:21-22\n[E5] shop/billing.py:13-24",
+      "error": null,
+      "evidence": [
+        {
+          "id": "E1",
+          "file": "shop/billing.py",
+          "start": 7,
+          "end": 9,
+          "excerpt": "def checkout(p):\n    item = make_item(p)\n    return helper(item)"
+        },
+        {
+          "id": "E2",
+          "file": "shop/billing.py",
+          "start": 4,
+          "end": 5,
+          "excerpt": "def make_item(p):\n    return DiscountedItem(p)"
+        },
+        {
+          "id": "E3",
+          "file": "shop/billing.py",
+          "start": 11,
+          "end": 12,
+          "excerpt": "def helper(item):\n    return item"
+        },
+        {
+          "id": "E4",
+          "file": "shop/billing.py",
+          "start": 21,
+          "end": 22,
+          "excerpt": "Returns:\n    Total price."
+        },
+        {
+          "id": "E5",
+          "file": "shop/billing.py",
+          "start": 13,
+          "end": 24,
+          "excerpt": "def calculate_total(price, quantity):\n    return price * quantity"
+        }
+      ],
+      "abstention_correct": false,
+      "claims": [],
+      "test_selectors": [],
+      "elapsed_ms": 977.32,
+      "timings_ms": {
+        "preparation": 97.07,
+        "embedding_import": 0.0,
+        "embedding_init": 0.01,
+        "retrieval": 33.66,
+        "provider_import": 0.01,
+        "provider_request": 657.49,
+        "generation": 657.81
+      },
+      "warm_retrieval_ms": 33.66,
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "provider_call_count": 1,
+      "provider_calls": [
+        {
+          "model": "openrouter/google/gemma-4-26b-a4b-it",
+          "status": "response",
+          "retries_configured": 0,
+          "reported_model": "google/gemma-4-26b-a4b-it",
+          "usage": {
+            "input_tokens": 324,
+            "output_tokens": 32,
+            "cached_input_tokens": 0,
+            "billed_tokens": null,
+            "billed_input_tokens": null,
+            "billed_output_tokens": null,
+            "reported_cost": 2.907e-05
+          }
+        }
+      ],
+      "expected": {
+        "operation": "explain",
+        "symbol": "shop.billing.checkout",
+        "answer": "make_item constructs a DiscountedItem that helper returns unchanged to checkout.",
+        "facts": [
+          "make_item constructs DiscountedItem",
+          "checkout passes the item to helper",
+          "helper returns its argument"
+        ],
+        "spans": [
+          [
+            "shop/billing.py",
+            4,
+            5
+          ],
+          [
+            "shop/billing.py",
+            7,
+            12
+          ]
+        ],
+        "test_selectors": []
+      }
+    },
+    {
+      "case": "holdout-discount-selector-and-budget",
+      "repository": "fixture",
+      "question": "I'm editing apply_discount. Which checkout test should I run, and what timing limit does the checkout ADR set?",
+      "selected_symbol": null,
+      "route": "vector",
+      "route_reason": "A repository-wide question searches all indexed excerpts.",
+      "operation": null,
+      "resolved_symbol": null,
+      "snapshot": "0ef2eb535de641abceb420489aca7caa9349ae06a88bb2863d7bfe0fcebb7cfb",
+      "revision": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+      "status": "abstained",
+      "explanation_status": null,
+      "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] adr.md:3-3\n[E2] test_billing.py:5-6\n[E3] billing.py:1-2\n[E4] adr.md:1-1\n[E5] billing.py:5-6",
+      "error": null,
+      "evidence": [
+        {
+          "id": "E1",
+          "file": "adr.md",
+          "start": 3,
+          "end": 3,
+          "excerpt": "billing.checkout must finish within 200 ms."
+        },
+        {
+          "id": "E2",
+          "file": "test_billing.py",
+          "start": 5,
+          "end": 6,
+          "excerpt": "def test_discount(self):\n        assert checkout(100) == 90"
+        },
+        {
+          "id": "E3",
+          "file": "billing.py",
+          "start": 1,
+          "end": 2,
+          "excerpt": "def apply_discount(price):\n    return price * 0.9"
+        },
+        {
+          "id": "E4",
+          "file": "adr.md",
+          "start": 1,
+          "end": 1,
+          "excerpt": "# Checkout latency"
+        },
+        {
+          "id": "E5",
+          "file": "billing.py",
+          "start": 5,
+          "end": 6,
+          "excerpt": "def checkout(price):\n    return apply_discount(price)"
+        }
+      ],
+      "abstention_correct": false,
+      "claims": [],
+      "test_selectors": [],
+      "elapsed_ms": 1290.87,
+      "timings_ms": {
+        "preparation": 80.34,
+        "embedding_import": 0.0,
+        "embedding_init": 0.0,
+        "retrieval": 28.93,
+        "provider_import": 0.01,
+        "provider_request": 1008.35,
+        "generation": 1008.78
+      },
+      "warm_retrieval_ms": 28.93,
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "provider_call_count": 1,
+      "provider_calls": [
+        {
+          "model": "openrouter/google/gemma-4-26b-a4b-it",
+          "status": "response",
+          "retries_configured": 0,
+          "reported_model": "google/gemma-4-26b-a4b-it",
+          "usage": {
+            "input_tokens": 324,
+            "output_tokens": 95,
+            "cached_input_tokens": 0,
+            "billed_tokens": null,
+            "billed_input_tokens": null,
+            "billed_output_tokens": null,
+            "reported_cost": 4.3245e-05
+          }
+        }
+      ],
+      "expected": {
+        "operation": "impact",
+        "symbol": "billing.apply_discount",
+        "answer": "billing.checkout calls apply_discount. Run TestCheckout.test_discount, and keep checkout within 200 ms.",
+        "facts": [
+          "billing.checkout calls apply_discount",
+          "TestCheckout.test_discount checks that checkout(100) returns 90",
+          "the checkout ADR specifies 200 ms"
+        ],
+        "spans": [
+          [
+            "billing.py",
+            5,
+            6
+          ],
+          [
+            "test_billing.py",
+            4,
+            6
+          ],
+          [
+            "adr.md",
+            1,
+            3
+          ]
+        ],
+        "test_selectors": [
+          "test_billing.py::TestCheckout::test_discount"
+        ]
+      }
+    },
+    {
+      "case": "holdout-discount-rationale",
+      "repository": "fixture",
+      "question": "Can you point me to the decision record that explains why we gave customers ten percent off?",
+      "selected_symbol": null,
+      "route": "vector",
+      "route_reason": "A repository-wide question searches all indexed excerpts.",
+      "operation": null,
+      "resolved_symbol": null,
+      "snapshot": "0ef2eb535de641abceb420489aca7caa9349ae06a88bb2863d7bfe0fcebb7cfb",
+      "revision": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+      "status": "abstained",
+      "explanation_status": null,
+      "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] billing.py:1-2\n[E2] test_billing.py:5-6\n[E3] billing.py:5-6\n[E4] test_billing.py:9-10\n[E5] billing.py:10-10",
+      "error": null,
+      "evidence": [
+        {
+          "id": "E1",
+          "file": "billing.py",
+          "start": 1,
+          "end": 2,
+          "excerpt": "def apply_discount(price):\n    return price * 0.9"
+        },
+        {
+          "id": "E2",
+          "file": "test_billing.py",
+          "start": 5,
+          "end": 6,
+          "excerpt": "def test_discount(self):\n        assert checkout(100) == 90"
+        },
+        {
+          "id": "E3",
+          "file": "billing.py",
+          "start": 5,
+          "end": 6,
+          "excerpt": "def checkout(price):\n    return apply_discount(price)"
+        },
+        {
+          "id": "E4",
+          "file": "test_billing.py",
+          "start": 9,
+          "end": 10,
+          "excerpt": "def test_archive():\n    assert archive_price(2.567) == 2.57"
+        },
+        {
+          "id": "E5",
+          "file": "billing.py",
+          "start": 10,
+          "end": 10,
+          "excerpt": "Historical price calculation for archived orders."
+        }
+      ],
+      "abstention_correct": true,
+      "claims": [],
+      "test_selectors": [],
+      "elapsed_ms": 1333.68,
+      "timings_ms": {
+        "preparation": 79.87,
+        "embedding_import": 0.0,
+        "embedding_init": 0.0,
+        "retrieval": 24.85,
+        "provider_import": 0.01,
+        "provider_request": 1057.48,
+        "generation": 1057.61
+      },
+      "warm_retrieval_ms": 24.85,
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "provider_call_count": 1,
+      "provider_calls": [
+        {
+          "model": "openrouter/google/gemma-4-26b-a4b-it",
+          "status": "response",
+          "retries_configured": 0,
+          "reported_model": "google/gemma-4-26b-a4b-it",
+          "usage": {
+            "input_tokens": 361,
+            "output_tokens": 5,
+            "cached_input_tokens": 4,
+            "billed_tokens": null,
+            "billed_input_tokens": null,
+            "billed_output_tokens": null,
+            "reported_cost": 3.6199e-05
+          }
+        }
+      ],
+      "expected": {
+        "operation": "explain",
+        "symbol": "billing.apply_discount",
+        "answer": "The fixture shows a ten percent discount, but contains no decision record explaining why that rate was chosen.",
+        "expect_abstention": true,
+        "facts": [
+          "the implementation multiplies the price by 0.9",
+          "the ADR covers the checkout latency limit"
+        ],
+        "spans": [
+          [
+            "billing.py",
+            1,
+            2
+          ],
+          [
+            "adr.md",
+            1,
+            3
+          ]
+        ],
+        "test_selectors": []
+      }
+    },
+    {
+      "case": "holdout-flash-text-only",
+      "repository": "flask",
+      "question": "What do I get from get_flashed_messages if I leave both options at their defaults?",
+      "selected_symbol": null,
+      "route": "vector",
+      "route_reason": "A repository-wide question searches all indexed excerpts.",
+      "operation": null,
+      "resolved_symbol": null,
+      "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+      "revision": "49943b5a94413a530761350f04e896f76e8d620e",
+      "status": "abstained",
+      "explanation_status": null,
+      "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] src/flask/helpers.py:363-367\n[E2] src/flask/helpers.py:360-399\n[E3] src/flask/helpers.py:326-357\n[E4] tests/test_basic.py:630-708\n[E5] src/flask/helpers.py:327-329",
+      "error": null,
+      "evidence": [
+        {
+          "id": "E1",
+          "file": "src/flask/helpers.py",
+          "start": 363,
+          "end": 367,
+          "excerpt": "Pulls all flashed messages from the session and returns them.\nFurther calls in the same request to the function will return\nthe same messages.  By default just the messages are returned,\nbut when `with_categories` is set to ``True``, the return value will\nbe a list of tuples in the form ``(category, message)`` instead."
+        },
+        {
+          "id": "E2",
+          "file": "src/flask/helpers.py",
+          "start": 360,
+          "end": 399,
+          "excerpt": "def get_flashed_messages(\n    with_categories: bool = False, category_filter: t.Iterable[str] = ()\n) -> list[str] | list[tuple[str, str]]:\n    flashes = app_ctx._flashes\n    if flashes is None:\n        flashes = session.pop(\"_flashes\") if \"_flashes\" in session else []\n        app_ctx._flashes = flashes\n    if category_filter:\n        flashes = list(filter(lambda f: f[0] in category_filter, flashes))\n    if not with_categories:\n        return [x[1] for x in flashes]\n    return flashes"
+        },
+        {
+          "id": "E3",
+          "file": "src/flask/helpers.py",
+          "start": 326,
+          "end": 357,
+          "excerpt": "def flash(message: str, category: str = \"message\") -> None:\n    # Original implementation:\n    #\n    #     session.setdefault('_flashes', []).append((category, message))\n    #\n    # This assumed that changes made to mutable structures in the session are\n    # always in sync with the session object, which is not true for session\n    # implementations that use external storage for keeping their keys/values.\n    flashes = session.get(\"_flashes\", [])\n    flashes.append((category, message))\n    session[\"_flashes\"] = flashes\n    app = current_app._get_current_object()\n    message_flashed.send(\n        app,\n        _async_wrapper=app.ensure_sync,\n        message=message,\n        category=category,\n    )"
+        },
+        {
+          "id": "E4",
+          "file": "tests/test_basic.py",
+          "start": 630,
+          "end": 708,
+          "excerpt": "def test_extended_flashing(app):\n    # Be sure app.testing=True below, else tests can fail silently.\n    #\n    # Specifically, if app.testing is not set to True, the AssertionErrors\n    # in the view functions will cause a 500 response to the test client\n    # instead of propagating exceptions.\n\n    @app.route(\"/\")\n    def index():\n        flask.flash(\"Hello World\")\n        flask.flash(\"Hello World\", \"error\")\n        flask.flash(Markup(\"<em>Testing</em>\"), \"warning\")\n        return \"\"\n\n    @app.route(\"/test/\")\n    def test():\n        messages = flask.get_flashed_messages()\n        assert list(messages) == [\n            \"Hello World\",\n            \"Hello World\",\n            Markup(\"<em>Testing</em>\"),\n        ]\n        return \"\"\n\n    @app.route(\"/test_with_categories/\")\n    def test_with_categories():\n        messages = flask.get_flashed_messages(with_categories=True)\n        assert len(messages) == 3\n        assert list(messages) == [\n            (\"message\", \"Hello World\"),\n            (\"error\", \"Hello World\"),\n            (\"warning\", Markup(\"<em>Testing</em>\")),\n        ]\n        return \"\"\n\n    @app.route(\"/test_filter/\")\n    def test_filter():\n        messages = flask.get_flashed_messages(\n            category_filter=[\"message\"], with_categories=True\n        )\n        assert list(messages) == [(\"message\", \"Hello World\")]\n        return \"\"\n\n    @app.route(\"/test_filters/\")\n    def test_filters():\n        messages = flask.get_flashed_messages(\n            category_filter=[\"message\", \"warning\"], with_categories=True\n        )\n        assert list(messages) == [\n            (\"message\", \"Hello World\"),\n            (\"warning\", Markup(\"<em>Testing</em>\")),\n        ]\n        return \"\"\n\n    @app.route(\"/test_filters_without_returning_categories/\")\n    def test_filters2():\n        messages = flask.get_flashed_messages(category_filter=[\"message\", \"warning\"])\n        assert len(messages) == 2\n        assert messages[0] == \"Hello World\"\n        assert messages[1] == Markup(\"<em>Testing</em>\")\n        return \"\"\n\n    # Create new test client on each test to clean flashed messages.\n\n    client = app.test_client()\n    client.get(\"/\")\n    client.get(\"/test_with_categories/\")\n\n    client = app.test_client()\n    client.get(\"/\")\n    client.get(\"/test_filter/\")\n\n    client = app.test_client()\n    client.get(\"/\")\n    client.get(\"/test_filters/\")\n\n    client = app.test_client()\n    client.get(\"/\")\n    client.get(\"/test_filters_without_returning_categories/\")"
+        },
+        {
+          "id": "E5",
+          "file": "src/flask/helpers.py",
+          "start": 327,
+          "end": 329,
+          "excerpt": "Flashes a message to the next request.  In order to remove the\nflashed message from the session and to display it to the user,\nthe template has to call :func:`get_flashed_messages`."
+        }
+      ],
+      "abstention_correct": false,
+      "claims": [],
+      "test_selectors": [],
+      "elapsed_ms": 3130.84,
+      "timings_ms": {
+        "preparation": 151.13,
+        "embedding_import": 0.0,
+        "embedding_init": 0.0,
+        "retrieval": 774.07,
+        "provider_import": 0.01,
+        "provider_request": 2019.36,
+        "generation": 2020.06
+      },
+      "warm_retrieval_ms": 774.07,
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "provider_call_count": 1,
+      "provider_calls": [
+        {
+          "model": "openrouter/google/gemma-4-26b-a4b-it",
+          "status": "response",
+          "retries_configured": 0,
+          "reported_model": "google/gemma-4-26b-a4b-it",
+          "usage": {
+            "input_tokens": 1560,
+            "output_tokens": 115,
+            "cached_input_tokens": 0,
+            "billed_tokens": null,
+            "billed_input_tokens": null,
+            "billed_output_tokens": null,
+            "reported_cost": 0.000189665
+          }
+        }
+      ],
+      "expected": {
+        "operation": "explain",
+        "symbol": "flask.helpers.get_flashed_messages",
+        "answer": "It returns a list of message strings. The default empty category filter keeps all categories, and the default false with_categories removes the category from each tuple.",
+        "facts": [
+          "category_filter defaults to empty",
+          "with_categories defaults to false",
+          "the return expression selects each message text"
+        ],
+        "spans": [
+          [
+            "src/flask/helpers.py",
+            360,
+            367
+          ],
+          [
+            "src/flask/helpers.py",
+            395,
+            399
+          ]
+        ],
+        "test_selectors": [
+          "tests/test_basic.py::test_flashes"
+        ]
+      }
+    },
+    {
+      "case": "holdout-automatic-options",
+      "repository": "flask",
+      "question": "When does Flask answer OPTIONS directly instead of calling my view?",
+      "selected_symbol": null,
+      "route": "vector",
+      "route_reason": "A repository-wide question searches all indexed excerpts.",
+      "operation": null,
+      "resolved_symbol": null,
+      "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+      "revision": "49943b5a94413a530761350f04e896f76e8d620e",
+      "status": "abstained",
+      "explanation_status": null,
+      "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] src/flask/views.py:16-135\n[E2] src/flask/views.py:86-135\n[E3] tests/test_views.py:117-133\n[E4] tests/test_views.py:136-149\n[E5] tests/test_views.py:101-114",
+      "error": null,
+      "evidence": [
+        {
+          "id": "E1",
+          "file": "src/flask/views.py",
+          "start": 16,
+          "end": 135,
+          "excerpt": "class View:\n\n    #: The methods this view is registered for. Uses the same default\n    #: (``[\"GET\", \"HEAD\", \"OPTIONS\"]``) as ``route`` and\n    #: ``add_url_rule`` by default.\n    methods: t.ClassVar[t.Collection[str] | None] = None\n\n    #: Control whether the ``OPTIONS`` method is handled automatically.\n    #: Uses the same default (``True``) as ``route`` and\n    #: ``add_url_rule`` by default.\n    provide_automatic_options: t.ClassVar[bool | None] = None\n\n    #: A list of decorators to apply, in order, to the generated view\n    #: function. Remember that ``@decorator`` syntax is applied bottom\n    #: to top, so the first decorator in the list would be the bottom\n    #: decorator.\n    #:\n    #: .. versionadded:: 0.8\n    decorators: t.ClassVar[list[t.Callable[..., t.Any]]] = []\n\n    #: Create a new instance of this view class for every request by\n    #: default. If a view subclass sets this to ``False``, the same\n    #: instance is used for every request.\n    #:\n    #: A single instance is more efficient, especially if complex setup\n    #: is done during init. However, storing data on ``self`` is no\n    #: longer safe across requests, and :data:`~flask.g` should be used\n    #: instead.\n    #:\n    #: .. versionadded:: 2.2\n    init_every_request: t.ClassVar[bool] = True"
+        },
+        {
+          "id": "E2",
+          "file": "src/flask/views.py",
+          "start": 86,
+          "end": 135,
+          "excerpt": "def as_view(\n        cls, name: str, *class_args: t.Any, **class_kwargs: t.Any\n    ) -> ft.RouteCallable:\n        if cls.init_every_request:\n\n            def view(**kwargs: t.Any) -> ft.ResponseReturnValue:\n                self = view.view_class(  # type: ignore[attr-defined]\n                    *class_args, **class_kwargs\n                )\n                return current_app.ensure_sync(self.dispatch_request)(**kwargs)  # type: ignore[no-any-return]\n\n        else:\n            self = cls(*class_args, **class_kwargs)  # pyright: ignore\n\n            def view(**kwargs: t.Any) -> ft.ResponseReturnValue:\n                return current_app.ensure_sync(self.dispatch_request)(**kwargs)  # type: ignore[no-any-return]\n\n        if cls.decorators:\n            view.__name__ = name\n            view.__module__ = cls.__module__\n            for decorator in cls.decorators:\n                view = decorator(view)\n\n        # We attach the view class to the view function for two reasons:\n        # first of all it allows us to easily figure out what class-based\n        # view this thing came from, secondly it's also used for instantiating\n        # the view class so you can actually replace it with something else\n        # for testing purposes and debugging.\n        view.view_class = cls  # type: ignore\n        view.__name__ = name\n        view.__doc__ = cls.__doc__\n        view.__module__ = cls.__module__\n        view.methods = cls.methods  # type: ignore\n        view.provide_automatic_options = cls.provide_automatic_options  # type: ignore\n        return view"
+        },
+        {
+          "id": "E3",
+          "file": "tests/test_views.py",
+          "start": 117,
+          "end": 133,
+          "excerpt": "def test_view_provide_automatic_options_attr_enable(\n    app: flask.Flask, client: FlaskClient\n) -> None:\n    app.config[\"PROVIDE_AUTOMATIC_OPTIONS\"] = False\n\n    class Index(flask.views.View):\n        provide_automatic_options = True\n\n        def dispatch_request(self):\n            return \"Hello World!\"\n\n    app.add_url_rule(\"/\", view_func=Index.as_view(\"index\"))\n    rv = client.options(\"/\")\n    assert rv.allow == {\"GET\", \"HEAD\", \"OPTIONS\"}"
+        },
+        {
+          "id": "E4",
+          "file": "tests/test_views.py",
+          "start": 136,
+          "end": 149,
+          "excerpt": "def test_provide_automatic_options_method_disable(\n    app: flask.Flask, client: FlaskClient\n) -> None:\n\n    class Index(flask.views.View):\n        methods = [\"OPTIONS\"]\n\n        def dispatch_request(self):\n            return \"\", {\"X-Test\": \"test\"}\n\n    app.add_url_rule(\"/\", view_func=Index.as_view(\"index\"))\n    rv = client.options()\n    assert rv.headers[\"X-Test\"] == \"test\""
+        },
+        {
+          "id": "E5",
+          "file": "tests/test_views.py",
+          "start": 101,
+          "end": 114,
+          "excerpt": "def test_view_provide_automatic_options_attr_disable(\n    app: flask.Flask, client: FlaskClient\n) -> None:\n\n    class Index(flask.views.View):\n        provide_automatic_options = False\n\n        def dispatch_request(self):\n            return \"Hello World!\"\n\n    app.add_url_rule(\"/\", view_func=Index.as_view(\"index\"))\n    rv = client.options()\n    assert rv.status_code == 405"
+        }
+      ],
+      "abstention_correct": false,
+      "claims": [],
+      "test_selectors": [],
+      "elapsed_ms": 2150.45,
+      "timings_ms": {
+        "preparation": 157.7,
+        "embedding_import": 0.0,
+        "embedding_init": 0.0,
+        "retrieval": 1046.89,
+        "provider_import": 0.01,
+        "provider_request": 757.91,
+        "generation": 758.31
+      },
+      "warm_retrieval_ms": 1046.89,
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "provider_call_count": 1,
+      "provider_calls": [
+        {
+          "model": "openrouter/google/gemma-4-26b-a4b-it",
+          "status": "response",
+          "retries_configured": 0,
+          "reported_model": "google/gemma-4-26b-a4b-it",
+          "usage": {
+            "input_tokens": 1523,
+            "output_tokens": 77,
+            "cached_input_tokens": 0,
+            "billed_tokens": null,
+            "billed_input_tokens": null,
+            "billed_output_tokens": null,
+            "reported_cost": 0.00015786
+          }
+        }
+      ],
+      "expected": {
+        "operation": "explain",
+        "symbol": "flask.app.Flask.dispatch_request",
+        "answer": "dispatch_request returns the default OPTIONS response if the matched rule enables automatic options and the request method is OPTIONS.",
+        "facts": [
+          "the matched rule must enable provide_automatic_options",
+          "the method must be OPTIONS",
+          "the default response returns before the view is called"
+        ],
+        "spans": [
+          [
+            "src/flask/app.py",
+            1011,
+            1021
+          ]
+        ],
+        "test_selectors": [
+          "tests/test_basic.py::test_options_work"
+        ]
+      }
+    }
+  ],
+  "fresh_ask_import_process_ms": 186.51,
+  "model": "openrouter/google/gemma-4-26b-a4b-it",
+  "baseline_count": 10,
+  "held_out_count": 6
+}

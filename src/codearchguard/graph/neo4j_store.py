@@ -263,8 +263,11 @@ class Neo4jStore:
             """
         else:
             kinds = "|".join(kind.value for kind in EXPLANATION_EDGES)
-            match = f"MATCH (src:CodeNode)-[:{kinds}]->(node:CodeNode)"
-            direction = ""
+            match = f"MATCH (src:CodeNode)-[r:{kinds}|DEFINES]->(node:CodeNode)"
+            direction = """
+              AND (type(r) <> 'DEFINES'
+                OR (src.kind = 'Module' AND src.snapshot_id = $root_snapshot_id))
+            """
         frontier_query = f"""
             {match}
             WHERE src.snapshot_id IN $frontier_snapshot_ids
@@ -303,7 +306,7 @@ class Neo4jStore:
                         frontier_query,
                         frontier_snapshot_ids=frontier_snapshot_ids,
                         visited_snapshot_ids=visited_snapshot_ids,
-                        **({"root_snapshot_id": start_snapshot_id} if upstream else {}),
+                        root_snapshot_id=start_snapshot_id,
                     )
                 ]
                 next_frontier: list[str] = []

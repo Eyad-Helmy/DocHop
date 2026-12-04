@@ -52,7 +52,8 @@ def prepare_repository(repo, options=SnapshotOptions(), *, existing=None):
     fingerprint = repository_fingerprint(root, options)
     if existing is not None:
         graph, _ = existing
-        if (graph.repository_root == str(root) and graph.content_fingerprint == fingerprint
+        if (graph.repository_root == str(root) and graph.snapshot_options == options
+                and graph.content_fingerprint == fingerprint
                 and _git_snapshot(root) == (graph.commit_hash, graph.is_dirty)):
             return existing
     with closing(_database()) as db, db:

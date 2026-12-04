@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+import os
 from pathlib import Path
 import sys
 
@@ -21,8 +22,8 @@ def _add_common_repo_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--no-docs", action="store_true", help="Skip DocChunk and DOCUMENTED_BY extraction")
     parser.add_argument("--no-jedi", action="store_true", help="Use only AST name resolution")
     parser.add_argument("--neo4j-uri", help="Neo4j Bolt URI (e.g. bolt://localhost:7687)")
-    parser.add_argument("--user", default="neo4j")
-    parser.add_argument("--password", default="password")
+    parser.add_argument("--user", help="Neo4j user (defaults to NEO4J_USER)")
+    parser.add_argument("--password", help="Neo4j password (defaults to NEO4J_PASSWORD)")
 
 
 def _build_graph(repo: str, source_roots: list[str] | None, include_docs: bool, use_jedi: bool) -> CodeGraph:
@@ -35,10 +36,26 @@ def _build_graph(repo: str, source_roots: list[str] | None, include_docs: bool, 
     return extract_graph(repo_root, source_roots=source_roots, use_jedi=use_jedi)
 
 
-def _snapshot_only_graph(repo: str) -> CodeGraph:
-    repo_root = Path(repo).resolve()
-    commit_hash, is_dirty = _git_snapshot(repo_root)
-    return CodeGraph(repository_root=str(repo_root), commit_hash=commit_hash, is_dirty=is_dirty)
+def _build_snapshot_graph(args: argparse.Namespace) -> CodeGraph:
+    if not args.neo4j_uri:
+        return _build_graph(args.repo, args.source_root, include_docs=not args.no_docs,
+                            use_jedi=not args.no_jedi)
+
+    from codearchguard.rag.prepared import prepare_repository, repository_fingerprint
+
+    root = Path(args.repo).resolve()
+    options = SnapshotOptions(use_jedi=not args.no_jedi,
+                              source_roots=tuple(args.source_root) if args.source_root else None)
+    if not args.no_docs:
+        graph, _ = prepare_repository(root, options)
+        return graph
+
+    fingerprint = repository_fingerprint(root, options)
+    graph = extract_graph(root, source_roots=options.source_roots, use_jedi=options.use_jedi)
+    if repository_fingerprint(root, options) != fingerprint or _git_snapshot(root)[0] != graph.commit_hash:
+        raise ValueError("Repository changed during analysis. Retry the command.")
+    graph.content_fingerprint = fingerprint
+    return graph
 
 
 def _format_node_tags(node: Node) -> str:
@@ -49,14 +66,7 @@ def _format_node_tags(node: Node) -> str:
 
 
 def _run_analyze(args: argparse.Namespace) -> None:
-    if args.neo4j_uri:
-        from codearchguard.rag.prepared import repository_fingerprint
-
-        root = Path(args.repo).resolve()
-        options = SnapshotOptions(use_jedi=not args.no_jedi,
-                                  source_roots=tuple(args.source_root) if args.source_root else None)
-        fingerprint = repository_fingerprint(root, options)
-    graph = _build_graph(args.repo, args.source_root, include_docs=not args.no_docs, use_jedi=not args.no_jedi)
+    graph = _build_snapshot_graph(args)
     roles = Counter(role.value for node in graph.nodes.values() for role in node.roles)
     dynamic_count = sum(1 for node in graph.nodes.values() if node.has_dynamic_warning)
 
@@ -68,13 +78,12 @@ def _run_analyze(args: argparse.Namespace) -> None:
 
     if args.neo4j_uri:
         from codearchguard.graph.neo4j_store import Neo4jStore
+        from codearchguard.rag.evidence import check_snapshot
 
-        if repository_fingerprint(root, options) != fingerprint or _git_snapshot(root)[0] != graph.commit_hash:
-            raise ValueError("Repository changed during analysis. Retry before publishing to Neo4j.")
-        graph.content_fingerprint = fingerprint
         store = Neo4jStore(args.neo4j_uri, args.user, args.password)
         try:
             store.init_schema()
+            check_snapshot(Path(graph.repository_root), graph)
             store.save(graph)
         finally:
             store.close()
@@ -103,13 +112,15 @@ def _impact_from_memory(
 
 def _run_impact(args: argparse.Namespace) -> None:
     include_containers = not args.no_containers
+    graph = _build_snapshot_graph(args)
 
     if args.neo4j_uri:
         from codearchguard.graph.neo4j_store import Neo4jStore
+        from codearchguard.rag.evidence import check_snapshot
 
-        graph = _snapshot_only_graph(args.repo)
         store = Neo4jStore(args.neo4j_uri, args.user, args.password)
         try:
+            store.select_exact_snapshot(graph)
             impacted = store.blast_radius(
                 graph,
                 args.symbol,
@@ -122,9 +133,9 @@ def _run_impact(args: argparse.Namespace) -> None:
             coverage_warning = store.has_dynamic_warnings(graph)
         finally:
             store.close()
+        check_snapshot(Path(graph.repository_root), graph)
         backend = "Neo4j"
     else:
-        graph = _build_graph(args.repo, args.source_root, include_docs=not args.no_docs, use_jedi=not args.no_jedi)
         impacted, tests, docs = _impact_from_memory(
             graph, args.symbol, args.max_hops, include_containers
         )
@@ -179,10 +190,20 @@ def main(argv=None):
     ask_parser.add_argument("--no-jedi", action="store_true", help="Use only AST name resolution")
 
     args = parser.parse_args(argv)
-    if args.cmd == "analyze":
-        _run_analyze(args)
-    elif args.cmd == "impact":
-        _run_impact(args)
+    if args.cmd in {"analyze", "impact"}:
+        try:
+            from dotenv import load_dotenv
+        except ImportError:
+            pass
+        else:
+            load_dotenv(Path.cwd() / ".env", override=False)
+        args.neo4j_uri = args.neo4j_uri or os.getenv("CAG_NEO4J_URI")
+        args.user = args.user if args.user is not None else os.getenv("NEO4J_USER", "neo4j")
+        args.password = args.password if args.password is not None else os.getenv("NEO4J_PASSWORD", "password")
+        try:
+            (_run_analyze if args.cmd == "analyze" else _run_impact)(args)
+        except (LookupError, ValueError) as error:
+            parser.exit(1, f"cag {args.cmd}: {error}\n")
     elif args.cmd == "ask":
         from codearchguard.rag.answer import ask_repository
 
@@ -194,6 +215,13 @@ def main(argv=None):
             print(ask_repository(args.repo, args.symbol, args.question, top_k=args.top_k, details=details,
                                  on_route=show_route if args.show_route else None, neo4j_uri=args.neo4j_uri,
                                  snapshot_options=SnapshotOptions(use_jedi=not args.no_jedi)))
+            if "provider_error" in (details.get("status"), details.get("explanation_status")):
+                excerpts = [source for source in details.get("sources", []) if source["id"].startswith("E")]
+                if excerpts:
+                    print("\nVerified excerpts")
+                    for source in excerpts:
+                        print(f"\n[{source['id']}] {source['file']}:{source['start']}-{source['end']}")
+                        print(source["excerpt"])
             for path, reason in details.get("skipped_files", {}).items():
                 print(f"Skipped {path}: {reason}", file=sys.stderr)
         except (ValueError, RuntimeError) as error:

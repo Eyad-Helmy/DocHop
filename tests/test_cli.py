@@ -60,6 +60,11 @@ def test_cli_impact_can_query_neo4j(tmp_path, monkeypatch, capsys):
         def __init__(self, uri, user, password):
             calls.append(("init", uri, user, password))
 
+        def select_exact_snapshot(self, graph):
+            assert graph.content_fingerprint
+            assert "app.helper" in graph.nodes
+            calls.append(("exact",))
+
         def blast_radius(self, _graph, symbol, max_hops=None, include_containers=True, max_nodes=None):
             calls.append(("blast", symbol, max_hops, include_containers, max_nodes))
             return []
@@ -77,7 +82,6 @@ def test_cli_impact_can_query_neo4j(tmp_path, monkeypatch, capsys):
     fake_mod = types.ModuleType("codearchguard.graph.neo4j_store")
     fake_mod.Neo4jStore = FakeStore
     monkeypatch.setitem(sys.modules, "codearchguard.graph.neo4j_store", fake_mod)
-    monkeypatch.setattr(cli, "extract_graph", lambda *_a, **_kw: (_ for _ in ()).throw(AssertionError("should not re-parse repo")))
 
     cli.main([
         "impact", str(tmp_path), "app.helper",
@@ -88,6 +92,7 @@ def test_cli_impact_can_query_neo4j(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
 
     assert "Impact for app.helper (Neo4j):" in out
+    assert calls[1] == ("exact",)
     assert ("blast", "app.helper", 4, True, 50) in calls
     assert "Static coverage may be incomplete" in out
     assert ("docs", "app.helper", 4) in calls

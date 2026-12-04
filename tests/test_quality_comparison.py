@@ -1,14 +1,49 @@
+import asyncio
+from http.server import ThreadingHTTPServer
+import importlib.util
 import json
+import os
+from pathlib import Path
+import shutil
 import sys
+import threading
 from types import SimpleNamespace
 from unittest.mock import Mock
+from urllib.request import Request, urlopen
 
 import pytest
 
 from codearchguard.rag import comparison
 from codearchguard.rag.llama_vector_index import dense_nodes
-from codearchguard.rag.answer import InvalidAnswerError
+from codearchguard.rag.answer import ABSTENTION, PARTIAL_ANSWER, InvalidAnswerError
 from evaluation.run import ROOT, evaluate, evaluate_ask, evidence_scores, main
+
+
+@pytest.fixture
+def browser_ask(monkeypatch):
+    from codearchguard import cli
+
+    spec = importlib.util.spec_from_file_location("dochop_comparison_ui", Path(cli.__file__).with_name("ui-2.py"))
+    ui = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, ui)
+    spec.loader.exec_module(ui)
+    with ThreadingHTTPServer(("127.0.0.1", 0), ui.CodeArchGuardHTTPHandler) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+
+        def ask(repo, question, symbol=None, *, timeout=30):
+            entry = ui.ENGINE.load_repository(str(repo))
+            data = json.dumps(dict(repo=entry.rel_or_display_path, question=question, symbol=symbol)).encode()
+            request = Request(f"http://127.0.0.1:{server.server_port}/api/ask", data=data,
+                              headers={"Content-Type": "application/json"})
+            with urlopen(request, timeout=timeout) as response:
+                return json.load(response)
+
+        try:
+            yield ask
+        finally:
+            server.shutdown()
+            thread.join()
 
 
 def test_labeled_recall_uses_file_and_evidence_and_deduplicates():
@@ -91,8 +126,8 @@ def test_question_only_keeps_usage_and_evidence_from_a_rejected_answer(tmp_path,
 
     report = evaluate_ask(tmp_path, questions, live=True)
     rejected, abstained = report["cases"]
-    assert rejected["status"] == "invalid_answer" and rejected["answer"] is None
-    assert rejected["evidence"] and rejected["error"]["type"] == "InvalidAnswerError"
+    assert rejected["status"] == "abstained" and ABSTENTION in rejected["answer"]
+    assert rejected["evidence"] and rejected["error"] is None and rejected["claims"] == []
     assert rejected["warm_retrieval_ms"] is None and abstained["warm_retrieval_ms"] >= 0
     assert abstained["status"] == "abstained"
     assert rejected["route"] == "hybrid" and rejected["resolved_symbol"] == "billing.checkout"
@@ -101,6 +136,152 @@ def test_question_only_keeps_usage_and_evidence_from_a_rejected_answer(tmp_path,
         assert case["provider_call_count"] == 1
         [call] = case["provider_calls"]
         assert call["usage"]["input_tokens"] == 100 and call["usage"]["billed_tokens"] is None
+
+
+@pytest.mark.parametrize("status", ["answered", "partial", "abstained", "provider_error"])
+def test_verified_ranked_outcomes_in_ask_compare_and_evaluation(tmp_path, monkeypatch, capsys, status, browser_ask):
+    from llama_index.core.embeddings import MockEmbedding
+    from codearchguard.cli import main as cli_main
+    from codearchguard.rag import answer, llama_embedder
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "cache"))
+    monkeypatch.setenv("CAG_NEO4J_URI", "")
+    monkeypatch.setenv("CAG_LLM_MODEL", "openrouter/fixture")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "fixture")
+    monkeypatch.setattr(answer, "find_spec", lambda _: True)
+    embedding = MockEmbedding(embed_dim=3)
+    embedder = SimpleNamespace(model=embedding, model_name="fixture", embed_documents=embedding.get_text_embedding_batch)
+    monkeypatch.setattr(llama_embedder, "LlamaBGEEmbedder", lambda: embedder)
+    quote = "return price * 0.9"
+    supported_text = "Returns price * 0.9."
+    rejected_text = "Applies a 50 percent discount."
+    observed_refs = []
+
+    async def provider(model, messages):
+        assert model == "openrouter/fixture"
+        excerpts = json.loads(messages[1]["content"])["excerpts"]
+        source = next(excerpt for excerpt in excerpts if quote in excerpt["text"])
+        ref = source["id"]
+        observed_refs.append(ref)
+        if status == "provider_error":
+            raise asyncio.TimeoutError
+        good = dict(text=supported_text, evidence_ids=[ref], quotes={ref: quote})
+        bad = dict(text=rejected_text, evidence_ids=[ref], quotes={ref: "def"})
+        assert "def" in source["text"]
+        claims = {"answered": [good], "partial": [bad, good], "abstained": [bad]}[status]
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps({"claims": claims})))])
+
+    monkeypatch.setattr(answer, "_openrouter_answer", provider)
+    cases = json.loads((ROOT / "cases.json").read_text(encoding="utf-8"))
+    case = next(case for case in cases if case["id"] == "discount")
+    case["expect_abstention"] = status == "abstained"
+    repo = ROOT / case["repo"]
+    details, metrics = {}, {}
+    text = answer.ask_repository(repo, case["symbol"], case["question"], details=details, metrics=metrics)
+    assert details["status"] == metrics["status"] == status
+    assert metrics["claims"] == details["claims"]
+    ask_case = evaluate_ask(tmp_path, [case], top_k=20, live=True)["cases"][0]
+    compare = evaluate(tmp_path, [case], top_k=20, embedder=embedder, retrieval_only=False)
+    arms = compare["cases"][0]["arms"]
+    outputs = [dict(answer=text, sources=details["sources"], status=details["status"], claims=details["claims"]),
+               dict(ask_case, sources=ask_case["evidence"]), *arms.values()]
+    assert len(observed_refs) == len(outputs)
+    for index, (outcome, ref) in enumerate(zip(outputs, observed_refs, strict=True)):
+        assert outcome["status"] == status
+        assert any(source["id"] == ref and quote in source["excerpt"] for source in outcome["sources"])
+        assert rejected_text not in outcome["answer"]
+        if status in {"answered", "partial"}:
+            [claim] = outcome["claims"]
+            assert claim["text"] == supported_text and claim["evidence_ids"] == [ref]
+            assert f"{supported_text} [{ref}]" in outcome["answer"]
+        else:
+            assert outcome["claims"] == [] and supported_text not in outcome["answer"]
+        if status == "partial":
+            assert outcome["answer"].startswith(PARTIAL_ANSWER)
+        elif status == "abstained":
+            assert outcome["answer"].startswith(ABSTENTION)
+        elif status == "provider_error":
+            assert "exceeded the request deadline" in outcome["answer"]
+        if index:
+            assert outcome["abstention_correct"] == (True if status in {"answered", "abstained"} else None)
+    for name in arms:
+        assert compare["summary"][name]["statuses"] == {status: 1}
+
+    browser = browser_ask(repo, case["question"], case["symbol"])
+    cli_main(["ask", str(repo), case["symbol"], case["question"]])
+    stdout = capsys.readouterr().out.strip()
+    for key in ("status", "snapshot", "claims", "sources"):
+        assert browser[key] == details[key]
+    assert browser["answer"] == text
+    if status == "provider_error":
+        assert stdout.startswith(browser["answer"] + "\n\nVerified excerpts")
+        for item in browser["sources"]:
+            assert f"[{item['id']}] {item['file']}:{item['start']}-{item['end']}" in stdout
+            assert item["excerpt"] in stdout
+    else:
+        assert stdout == browser["answer"]
+
+
+@pytest.mark.skipif(os.environ.get("DOCHOP_REPLAY_FLASK") != "1", reason="Opt-in local BGE and Flask replay")
+def test_flask_callers_and_shared_state_agree_in_cli_and_browser(tmp_path, monkeypatch, capsys, browser_ask):
+    from codearchguard.cli import main as cli_main
+    from codearchguard.rag import answer
+
+    flask = ROOT.parent / "tests" / "fixtures" / "flask"
+    if not (flask / "src" / "flask" / "helpers.py").exists():
+        pytest.skip("Flask fixture is unavailable")
+    monkeypatch.chdir(tmp_path)
+    cache = tmp_path / "cache"
+    monkeypatch.setenv("LOCALAPPDATA", str(cache))
+    if previous_cache := os.environ.get("DOCHOP_REPLAY_CACHE"):
+        database = cache / "DocHop" / "ask-v1.sqlite"
+        database.parent.mkdir(parents=True)
+        shutil.copyfile(Path(previous_cache) / "DocHop" / database.name, database)
+    monkeypatch.setenv("CAG_NEO4J_URI", "")
+    monkeypatch.setattr(answer, "configured_model", lambda: "gemini/fixture")
+    case = next(case for case in json.loads((ROOT / "cases.json").read_text(encoding="utf-8"))
+                if case["id"] == "flash-storage")
+
+    def complete(**kwargs):
+        excerpts = json.loads(kwargs["messages"][1]["content"])["excerpts"]
+        claims = []
+        for _, quote in case["gold"]:
+            source = next((item for item in excerpts if quote in item["text"]), None)
+            if source is None:
+                continue
+            ref = source["id"]
+            claims.append(dict(text=quote, evidence_ids=[ref], quotes={ref: quote}))
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
+            content=json.dumps({"claims": claims})))])
+
+    completion = Mock(side_effect=complete)
+    monkeypatch.setitem(sys.modules, "litellm", SimpleNamespace(completion=completion))
+
+    question = "Who calls flash?"
+    callers = browser_ask(flask, question)
+    cli_main(["ask", str(flask), question])
+    assert capsys.readouterr().out.strip() == callers["answer"]
+    assert callers["route"] == "graph" and callers["operation"] == "callers"
+    assert callers["target"] == "flask.helpers.flash" and callers["status"] == "answered"
+    assert any("flash(error)" in item["excerpt"] for item in callers["sources"])
+    completion.assert_not_called()
+    for symbol in (None, case["symbol"]):
+        storage = browser_ask(flask, case["question"], symbol, timeout=600)
+        cli_main(["ask", str(flask), *([symbol] if symbol else []), case["question"]])
+        assert capsys.readouterr().out.strip() == storage["answer"]
+        browser_call, cli_call = completion.call_args_list[-2:]
+        assert browser_call.kwargs["messages"] == cli_call.kwargs["messages"]
+        assert storage["snapshot"] == callers["snapshot"]
+        assert storage["status"] == "answered"
+        sources = {item["id"]: item for item in storage["sources"]}
+        assert len(storage["claims"]) == len(case["gold"]), (symbol, storage)
+        for claim, (path, quote) in zip(storage["claims"], case["gold"], strict=True):
+            [ref] = claim["evidence_ids"]
+            assert claim["quotes"] == {ref: quote}
+            assert quote in sources[ref]["excerpt"] and sources[ref]["file"] == path
+            assert f"{quote} [{ref}]" in storage["answer"]
+    assert completion.call_count == 4
 
 
 @pytest.mark.parametrize("retrieval_only", [True, False])
@@ -126,11 +307,12 @@ def test_matched_comparison(tmp_path, monkeypatch, retrieval_only):
         r.target_symbol = target
         r.blast_radius_symbols = {target}
         return r
-    def generate(r, provider, *, claims_out):
+    def generate(r, provider, *, claims_out, metrics):
         assert r.target_symbol == "shop.price" and provider == "test-provider"
         if hasattr(r, "blast_radius_symbols"):
             raise InvalidAnswerError("Answer withheld: invalid quote")
         claims_out.append({"text": "Returns 42", "evidence_ids": ["E1"], "quotes": {"E1": "return 42"}})
+        metrics["status"] = "answered"
         return "Returns 42 [E1]"
     generation = Mock(side_effect=generate)
     monkeypatch.setattr(comparison, "generate_answer", generation)
