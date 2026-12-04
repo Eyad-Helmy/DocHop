@@ -31,5 +31,6 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+# The evaluation runner is imported directly from the repository by tests.
+pythonpath = ["src", "."]
 addopts = "--ignore=tests/fixtures/flask"

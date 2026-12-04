@@ -10,9 +10,10 @@ from tempfile import TemporaryDirectory
 from time import perf_counter
 from unittest.mock import patch
 
+from codearchguard.analysis.dependencies import direct_callers
 from codearchguard.analysis.test_selection import targeted_tests
-from codearchguard.models import EdgeKind
 from codearchguard.rag.answer import ABSTENTION, EXCERPT_LIMIT, NO_EVIDENCE, InvalidAnswerError, ask_repository
+from codearchguard.rag.router import QueryClarification
 from codearchguard.rag.prepared import prepare_repository
 from codearchguard.rag.router import plan_query
 
@@ -79,12 +80,12 @@ def evaluate(flask, cases, top_k, embedder, retrieval_only):
             )
         if "caller" in case:
             graph, _ = prepare_repository(repo)
-            callers = sorted({e.src for e in graph.edges_of(EdgeKind.CALLS) if e.dst == case["symbol"]})
+            callers = sorted({caller for caller, _ in direct_callers(graph, case["symbol"])})
             selected = targeted_tests(graph, compute_graph_blast_radius(graph, case["symbol"]))
             item["graph_checks"] = dict(callers=callers, tests=selected,
                                         callers_correct=callers == [case["caller"]],
                                         tests_correct=selected == [case["test"]],
-                                        caller_route=plan_query(case["symbol"], "Who calls this?").name)
+                                        caller_route=plan_query(case["symbol"], "Who calls this?", graph).name)
         results.append(item)
     summary = {}
     for name in results[0]["arms"]:
@@ -160,6 +161,8 @@ def evaluate_ask(flask, cases, top_k=None, *, live=False):
             try:
                 answer = ask_repository(repos[name], None, case["question"], top_k=top_k,
                                         details=details, metrics=metrics)
+            except QueryClarification as exc:
+                status, answer = "clarification", str(exc)
             except Exception as exc:
                 status = "invalid_answer" if isinstance(exc, InvalidAnswerError) else "error"
                 error = _error(exc)
@@ -184,6 +187,7 @@ def evaluate_ask(flask, cases, top_k=None, *, live=False):
                 "selected_symbol": None,
                 "route": details.get("route"),
                 "route_reason": details.get("reason"),
+                "operation": details.get("operation"),
                 "resolved_symbol": details.get("target"),
                 "snapshot": snapshot,
                 "revision": details.get("commit"),
@@ -191,6 +195,7 @@ def evaluate_ask(flask, cases, top_k=None, *, live=False):
                 "answer": answer,
                 "error": error,
                 "evidence": metrics.get("evidence", []),
+                "test_selectors": details.get("test_selectors", []),
                 "elapsed_ms": total_ms,
                 "timings_ms": timings,
                 "warm_retrieval_ms": warm_retrieval_ms,

@@ -9,10 +9,12 @@ from codearchguard.cli import main
 from codearchguard.rag.answer import ABSTENTION, _render_claims, generate_answer
 
 
-def test_ask_reports_missing_key_before_ingestion(monkeypatch, tmp_path, capsys):
+def test_ask_reports_missing_key_after_resolving_ranked_query(monkeypatch, tmp_path, capsys):
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "cache"))
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("CAG_LLM_MODEL", raising=False)
+    (tmp_path / "shop.py").write_text("class Item: pass\n")
     with pytest.raises(SystemExit) as exc:
         main(["ask", str(tmp_path), "shop.Item", "Where is the price?"])
     assert exc.value.code == 1
@@ -23,8 +25,8 @@ def test_no_evidence_skips_generation():
     assert "No repository evidence" in generate_answer(SimpleNamespace(results=[]), "unused")
 
 
-@pytest.mark.parametrize("model", ["gemini/gemini-flash-latest", "openrouter/google/example"])
-def test_generation_sends_bounded_evidence_and_prints_source(monkeypatch, model):
+def test_generation_sends_bounded_evidence_and_prints_source(monkeypatch):
+    model = "gemini/gemini-flash-latest"
     message = SimpleNamespace(content=json.dumps({"claims": [{"text": "It reads items[0].", "evidence_ids": ["E6"], "quotes": {"E6": "xxx"}}]}))
     usage = SimpleNamespace(prompt_tokens=400, completion_tokens=20, prompt_tokens_details={"cached_tokens": 50},
                             billed_tokens=370)
@@ -49,6 +51,33 @@ def test_generation_sends_bounded_evidence_and_prints_source(monkeypatch, model)
     assert attempt["usage"] == {"input_tokens": 400, "output_tokens": 20, "cached_input_tokens": 50,
                                 "billed_tokens": 370, "billed_input_tokens": None, "billed_output_tokens": None,
                                 "reported_cost": None}
+
+
+@pytest.mark.parametrize("stall", [False, True])
+def test_openrouter_deadline_preserves_sources(monkeypatch, stall):
+    import asyncio
+    import httpx
+    import openai
+    from codearchguard.rag import answer
+
+    async def upstream(request):
+        assert json.loads(request.content)["model"] == "fixture"
+        if stall:
+            await asyncio.sleep(5)
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"claims":[]}'}}]})
+
+    client = openai.AsyncOpenAI
+    monkeypatch.setattr(openai, "AsyncOpenAI", lambda **kw: client(
+        **kw, http_client=httpx.AsyncClient(transport=httpx.MockTransport(upstream))))
+    monkeypatch.setenv("OPENROUTER_API_KEY", "fixture")
+    monkeypatch.setattr(answer, "PROVIDER_DEADLINE_SECONDS", 0.1 if stall else 5)
+    hit = SimpleNamespace(node=SimpleNamespace(text="return 42", metadata=dict(
+        owner_symbol_id="shop.price", source_file="shop.py", start_line=3, end_line=3)))
+    metrics = {}
+    result = generate_answer(SimpleNamespace(results=[hit], query="How?", target_symbol="shop.price"),
+                             "openrouter/fixture", metrics=metrics)
+    assert "[E1] shop.py:3-3" in result
+    assert ("exceeded" in result and metrics.get("status") == "partial") if stall else ABSTENTION in result
 
 
 def test_failed_generation_attempt_records_unknown_usage(monkeypatch):
@@ -133,4 +162,4 @@ def test_cli_passes_limit_to_retriever_only_when_given(tmp_path, monkeypatch, fl
     monkeypatch.setitem(sys.modules, "codearchguard.rag.llama_embedder",
                         SimpleNamespace(LlamaBGEEmbedder=Mock()))
     main(["ask", str(tmp_path), "shop.price", "How is price calculated?", *flags])
-    assert retrieve.call_args.kwargs == {"cache_embeddings": True, **expected}
+    assert retrieve.call_args.kwargs == {"cache_embeddings": True, "scope": {"shop", "shop.price"}, **expected}

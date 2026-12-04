@@ -42,13 +42,13 @@ def test_ask_switches_jedi_mode_and_reads_edit(tmp_path, monkeypatch):
         return answer, details["snapshot"]
 
     disabled, off = ask(False)
-    assert "No direct callers" in disabled
+    assert "shop.Child.bill (shop.py:4)" in disabled
     enabled, on = ask(True)
-    assert enabled == "shop.Child.bill (shop.py:4)" and on != off
+    assert enabled == disabled and on != off
     assert ask(False) == (disabled, off)
     path.write_text(path.read_text().replace("bill(self)", "cart(self)"))
     edited, latest = ask(True)
-    assert edited == "shop.Child.cart (shop.py:4)" and latest != on
+    assert "shop.Child.cart (shop.py:4)" in edited and latest != on
 
 
 def test_root_exclusions_chunk_size_and_schema_invalidate_snapshot(tmp_path, monkeypatch):

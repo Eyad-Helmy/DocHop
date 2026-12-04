@@ -8,7 +8,7 @@ import pytest
 from codearchguard.rag import comparison
 from codearchguard.rag.llama_vector_index import dense_nodes
 from codearchguard.rag.answer import InvalidAnswerError
-from evaluation.run import evaluate_ask, evidence_scores, main
+from evaluation.run import ROOT, evaluate, evaluate_ask, evidence_scores, main
 
 
 def test_labeled_recall_uses_file_and_evidence_and_deduplicates():
@@ -19,6 +19,29 @@ def test_labeled_recall_uses_file_and_evidence_and_deduplicates():
     assert evidence_scores([], []) is None
 
 
+def test_retrieval_evaluation_records_impact_graph_checks(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "cache"))
+    cases = json.loads((ROOT / "cases.json").read_text(encoding="utf-8"))
+    impact = next(case for case in cases if case["id"] == "impact")
+
+    def retrieve_only(*args, **kwargs):
+        return {"arms": {
+            name: {"sources": [], "status": "retrieval_only", "rejected_hits": 0}
+            for name in ("global_dense", "graph_hybrid")
+        }}
+
+    monkeypatch.setattr(comparison, "compare_repository", retrieve_only)
+    report = evaluate(tmp_path, [impact], top_k=None, embedder=None, retrieval_only=True)
+
+    assert report["cases"][0]["graph_checks"] == {
+        "callers": [impact["caller"]],
+        "tests": [impact["test"]],
+        "callers_correct": True,
+        "tests_correct": True,
+        "caller_route": "graph",
+    }
+
+
 def test_question_only_sample_writes_observed_outcomes(tmp_path, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "present-but-disabled")
     output = tmp_path / "ask.json"
@@ -26,17 +49,24 @@ def test_question_only_sample_writes_observed_outcomes(tmp_path, monkeypatch):
     report = json.loads(output.read_text(encoding="utf-8"))
     assert report["provider_mode"] == "no_credentials" and report["fresh_ask_import_process_ms"] > 0
     assert len(report["cases"]) == 4
-    constructor_question = report["cases"][0]
+    constructor_question, paraphrase, explanation, clarification = report["cases"]
     assert constructor_question["question"] == "Who calls DiscountedItem?"
     assert constructor_question["resolved_symbol"] == "shop.models.DiscountedItem"
     assert constructor_question["snapshot"] == report["repositories"]["sample"]["snapshot"]
-    assert constructor_question["answer"] and constructor_question["error"] is None
+    assert "shop.billing.make_item (shop/billing.py:5)" in constructor_question["answer"]
+    assert constructor_question["answer"] == paraphrase["answer"]
+    assert constructor_question["operation"] == paraphrase["operation"] == "callers"
+    assert constructor_question["evidence"] == [
+        {"id": "G1", "symbol": "shop.billing.make_item", "file": "shop/billing.py", "start": 5, "end": 5,
+         "excerpt": "    return DiscountedItem(p)"}
+    ]
+    assert constructor_question["error"] is None
+    assert explanation["operation"] == "explain" and explanation["resolved_symbol"] == "shop.billing.checkout"
+    assert explanation["status"] == "error" and "GEMINI_API_KEY" in explanation["error"]["message"]
+    assert clarification["status"] == "clarification" and "discount" in clarification["answer"]
     for case in report["cases"]:
         assert case["selected_symbol"] is None and case["elapsed_ms"] >= 0
         assert case["provider_call_count"] == 0 and case["provider_calls"] == []
-        if case["route"] == "vector":
-            assert case["resolved_symbol"] is None and case["status"] == "error"
-            assert "GEMINI_API_KEY" in case["error"]["message"] and case["warm_retrieval_ms"] is None
 
 
 def test_question_only_keeps_usage_and_evidence_from_a_rejected_answer(tmp_path, monkeypatch):
@@ -65,8 +95,9 @@ def test_question_only_keeps_usage_and_evidence_from_a_rejected_answer(tmp_path,
     assert rejected["evidence"] and rejected["error"]["type"] == "InvalidAnswerError"
     assert rejected["warm_retrieval_ms"] is None and abstained["warm_retrieval_ms"] >= 0
     assert abstained["status"] == "abstained"
+    assert rejected["route"] == "hybrid" and rejected["resolved_symbol"] == "billing.checkout"
+    assert abstained["route"] == "vector" and abstained["resolved_symbol"] is None
     for case in report["cases"]:
-        assert case["route"] == "vector" and case["resolved_symbol"] is None
         assert case["provider_call_count"] == 1
         [call] = case["provider_calls"]
         assert call["usage"]["input_tokens"] == 100 and call["usage"]["billed_tokens"] is None

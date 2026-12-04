@@ -5,8 +5,10 @@ from collections import Counter
 from pathlib import Path
 import sys
 
+from codearchguard.analysis.dependencies import compute_graph_blast_radius
 from codearchguard.analysis.extractor import _git_snapshot, extract_graph
-from codearchguard.models import CodeGraph, EdgeKind, Node, NodeRole, SnapshotOptions
+from codearchguard.analysis.test_selection import DYNAMIC_COVERAGE_WARNING, format_pytest_instruction
+from codearchguard.models import CodeGraph, EdgeKind, Node, SnapshotOptions
 
 
 def _add_common_repo_args(parser: argparse.ArgumentParser) -> None:
@@ -85,13 +87,11 @@ def _impact_from_memory(
     max_hops: int | None,
     include_containers: bool,
 ) -> tuple[list[Node], list[Node], list[Node]]:
-    from codearchguard.rag.graph_scoped_retriever import compute_graph_blast_radius
-
     impacted_ids = compute_graph_blast_radius(
         graph, symbol, max_hops=max_hops, include_containers=include_containers
     )
     impacted = sorted((graph.nodes[nid] for nid in impacted_ids), key=lambda n: n.id)
-    tests = [node for node in impacted if NodeRole.TEST in node.roles]
+    tests = [node for node in impacted if node.test_selector]
     doc_ids = {
         edge.dst
         for edge in graph.edges_of(EdgeKind.DOCUMENTED_BY)
@@ -117,8 +117,9 @@ def _run_impact(args: argparse.Namespace) -> None:
                 include_containers=include_containers,
                 max_nodes=args.max_nodes,
             )
-            tests = store.impacted_tests(graph, args.symbol, max_hops=args.max_hops)
+            tests = [node for node in impacted if node.test_selector]
             docs = store.related_doc_chunks(graph, args.symbol, max_hops=args.max_hops)
+            coverage_warning = store.has_dynamic_warnings(graph)
         finally:
             store.close()
         backend = "Neo4j"
@@ -128,6 +129,7 @@ def _run_impact(args: argparse.Namespace) -> None:
             graph, args.symbol, args.max_hops, include_containers
         )
         backend = "In-Memory"
+        coverage_warning = any(node.has_dynamic_warning for node in graph.nodes.values())
 
     print(f"Impact for {args.symbol} ({backend}):")
     print(f"\nImpacted symbols ({len(impacted)}):")
@@ -138,10 +140,9 @@ def _run_impact(args: argparse.Namespace) -> None:
     for node in tests:
         print(f"  - {node.id} ({node.file}:{node.start_line})")
 
-    if not args.neo4j_uri:
-        from codearchguard.analysis.test_selection import pytest_instruction
-
-        print(pytest_instruction(graph, {node.id for node in impacted}))
+    print(format_pytest_instruction(sorted(node.test_selector for node in tests if node.test_selector)))
+    if coverage_warning:
+        print(DYNAMIC_COVERAGE_WARNING)
     print(f"\nRelated DocChunks ({len(docs)}):")
     for node in docs:
         print(f"  - {node.id} [{node.source_type}] ({node.file}:{node.start_line}-{node.end_line})")

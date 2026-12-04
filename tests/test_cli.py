@@ -47,7 +47,8 @@ def test_cli_impact_in_memory_prints_impacted_symbols_tests_and_docs(tmp_path, c
     assert "Impact for app.helper (In-Memory):" in out
     assert "test_app [Test]" in out
     assert "test_app.test_helper [Test]" in out
-    assert "Impacted tests (2):" in out
+    assert "Impacted tests (1):" in out
+    assert "test_app.py::test_helper" in out
     assert "docchunk:doc_app.helper_chunk_0 [docstring]" in out
 
 
@@ -63,13 +64,12 @@ def test_cli_impact_can_query_neo4j(tmp_path, monkeypatch, capsys):
             calls.append(("blast", symbol, max_hops, include_containers, max_nodes))
             return []
 
-        def impacted_tests(self, _graph, symbol, max_hops=None):
-            calls.append(("tests", symbol, max_hops))
-            return []
-
         def related_doc_chunks(self, _graph, symbol, max_hops=None):
             calls.append(("docs", symbol, max_hops))
             return []
+
+        def has_dynamic_warnings(self, _graph):
+            return True
 
         def close(self):
             calls.append(("close",))
@@ -89,6 +89,6 @@ def test_cli_impact_can_query_neo4j(tmp_path, monkeypatch, capsys):
 
     assert "Impact for app.helper (Neo4j):" in out
     assert ("blast", "app.helper", 4, True, 50) in calls
-    assert ("tests", "app.helper", 4) in calls
+    assert "Static coverage may be incomplete" in out
     assert ("docs", "app.helper", 4) in calls
     assert ("close",) in calls

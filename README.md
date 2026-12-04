@@ -6,15 +6,19 @@
 Use `--show-route` to print the chosen retrieval method and reason before execution.
 
 ```powershell
-cag ask tests/fixtures/sample_repo "Who calls make_item?" --show-route
+cag ask tests/fixtures/sample_repo "Callers of DiscountedItem" --show-route
+cag ask tests/fixtures/sample_repo "What does checkout call?"
+cag ask tests/fixtures/sample_repo "How does checkout work?"
 cag ask tests/fixtures/sample_repo "How does this repository calculate discounts?"
 cag ask tests/fixtures/sample_repo shop.models.DiscountedItem.total "How is the discount calculated?" --top-k 8
 ```
 
-A direct-caller query reads the local graph and prints call-site locations. A general question
-without a symbol searches all repository chunks by vector similarity. A question about a
-selected symbol uses graph-scoped vector and BM25 retrieval. Both ranked routes default to
-five excerpts and accept a positive `--top-k`.
+Caller, callee, impact and test queries use the graph and require no provider calls.
+Ask resolves Python names and module-level aliases from the current snapshot. If a name has
+several matches, use the qualified name from the clarification. Questions like “How does checkout
+work?” use graph-scoped vector and BM25 retrieval over implementation and downstream dependencies.
+Broad repository and ADR questions can search the repository without a selected symbol. Both
+ranked routes default to five excerpts and accept a positive `--top-k`.
 
 Install the project dependencies with `pip install -r requirements.txt`. For generated answers,
 set `GEMINI_API_KEY` in the environment or the working directory's `.env`. The default is
@@ -42,9 +46,10 @@ must include an exact supporting quote from every cited excerpt. A repository ch
 the LLM is answering invalidates the response. These checks establish source provenance.
 Review the excerpt to judge whether it supports the interpretation.
 
-For a targeted explanation, DocHop also prints a pytest command using statically resolved
-calls from default pytest-style tests. Run it from the analyzed repository root. The local
-`cag impact` command also prints this selection. The demo's **Ask repository** form uses
+Impact and test answers include a pytest command when statically matched tests exist. Run it
+from the analyzed repository root. If you ask what breaks and why, the impact and test command
+appear before the generated explanation and remain available if generation fails. The local
+`cag impact` command also prints the test selection. The demo's **Ask repository** form uses
 the same answer service and displays expandable excerpts, the route and the snapshot.
 
 ### Compare answer quality

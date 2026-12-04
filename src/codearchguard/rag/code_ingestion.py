@@ -41,7 +41,7 @@ def extract_code_documents(
     documents = []
     file_cache = {}
     for node in graph.nodes.values():
-        if node.kind not in (NodeKind.CLASS, NodeKind.FUNCTION) or node.start_line <= 0:
+        if node.kind not in (NodeKind.CLASS, NodeKind.FUNCTION, NodeKind.VARIABLE) or node.start_line <= 0:
             continue
         path = root / Path(node.file.replace("\\", "/"))
         if path not in file_cache:
@@ -55,10 +55,12 @@ def extract_code_documents(
             file_cache[path] = lines, definitions
 
         lines, definitions = file_cache[path]
-        definition = definitions.get((node.start_line, node.end_line))
-        if definition is None:
-            continue
-        excluded = _excluded_lines(definition, lines)
+        excluded = set()
+        if node.kind != NodeKind.VARIABLE:
+            definition = definitions.get((node.start_line, node.end_line))
+            if definition is None:
+                continue
+            excluded = _excluded_lines(definition, lines)
         retained = tuple(n for n in range(node.start_line, node.end_line + 1) if n not in excluded)
         text = "\n".join(lines[n - 1] for n in retained).strip()
         if text:

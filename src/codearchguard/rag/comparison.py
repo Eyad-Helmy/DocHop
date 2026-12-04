@@ -4,6 +4,7 @@ from time import perf_counter
 import os
 
 from dotenv import load_dotenv
+from codearchguard.analysis.dependencies import compute_explanation_scope
 from codearchguard.models import SnapshotOptions
 
 from codearchguard.rag.answer import (
@@ -14,7 +15,7 @@ from codearchguard.rag.graph_scoped_retriever import DEFAULT_TOP_K, retrieve_glo
 from codearchguard.rag.llama_embedder import LlamaBGEEmbedder
 from codearchguard.rag.llama_vector_index import hydrate_chunks
 from codearchguard.rag.prepared import prepare_repository
-from codearchguard.rag.router import resolve_symbol
+from codearchguard.rag.router import is_explanation, resolve_symbol
 
 
 def compare_repository(repo: Path, symbol: str, question: str, top_k: int = DEFAULT_TOP_K,
@@ -44,7 +45,11 @@ def compare_repository(repo: Path, symbol: str, question: str, top_k: int = DEFA
             result.target_symbol = target
         else:
             uri = os.getenv("CAG_NEO4J_URI")
-            scope = _saved_graph_query(uri, graph, target, "impact") if uri else None
+            explain = is_explanation(question)
+            if uri:
+                scope = _saved_graph_query(uri, graph, target, "explain" if explain else "impact")
+            else:
+                scope = compute_explanation_scope(graph, target) if explain else None
             result = retrieve_graph_scoped(question, target, graph, chunks, embedder, top_k,
                                            cache_embeddings=True, scope=scope)
         retrieval_ms = round((perf_counter() - start) * 1000, 2)

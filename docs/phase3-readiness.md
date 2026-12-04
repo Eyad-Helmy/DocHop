@@ -35,6 +35,20 @@ Each numbered step can be a reviewable change. Start by preserving the examples 
 
 The first implementable slice is **“Who calls DiscountedItem?” → the constructor call site, phrased four ways, in CLI and browser, with zero provider calls**. It crosses extraction, cache invalidation, routing and answer formatting. Follow it with **“How does checkout compute its result?”** and **“What breaks if the discount changes, which tests cover it, and what does the ADR require?”**. The latter should return the caller, runnable selector and cited 200 ms constraint on the evaluation fixture. Use the missing-rationale question to check that the system can decline to invent a decision.
 
+### Step 3 supported cases
+
+| Question or action | Graph evidence |
+| --- | --- |
+| Who calls `DiscountedItem`? | `shop.billing.make_item` at `shop/billing.py:5`. The expression calls the class and resolves its initializer to `shop.models.Item.__init__` at the same site. |
+| How does checkout work with `checkout` selected? | The explanation scope follows downstream dependencies for two hops. In the sample it includes `make_item`, `helper`, and the resolved initializer. |
+| What changes if a configuration value changes? | A read of a module constant such as `settings.RATE` reaches its assignment and the readers. Imports alone do not prove that a value is read. |
+| What depends on a decorator or callback? | A bare decorator or function passed as a callback creates a reference. A decorator factory invocation also gets a call site. |
+| Which tests should I run? | The selectors use default pytest discovery and account for named and autouse fixtures defined in test modules, test classes, and ancestor `conftest.py` files. Fixtures are resolved from each test's scope. TestCase methods and their resolved setup and teardown hooks also participate. |
+
+AST resolution covers scoped imports, explicit re-exports, simple aliases, indexed class annotations, receiver fields assigned in `__init__`, and resolvable `super` calls. Runtime rebinding, star imports, custom pytest collection and plugin-provided fixtures are outside this static model. When the analyzer detects an unresolved call that can affect coverage, the answer warns that its results may be incomplete. A module reached through a dependency doesn't bring unrelated members into impact. Enclosing containers are added for display after traversal.
+
+Run `python -m pytest tests/test_structural_answers.py -q` to check the labeled cases and verify selectors with pytest collection. Set `NEO4J_TEST_URI` and optional `NEO4J_TEST_USER` and `NEO4J_TEST_PASSWORD` for a disposable Neo4j 5 database to run the same graph cases through Cypher.
+
 ## Phase 4 entry criteria
 
 These are **proposed acceptance thresholds** for making “fast, reliable and much cheaper” testable. The historical requirements specify sub-second graph responses, seconds for hybrid responses and verified locations. They do not specify the percentages below.

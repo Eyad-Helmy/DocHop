@@ -5,7 +5,8 @@ from dataclasses import asdict
 import hashlib
 import json
 
-from codearchguard.models import CodeGraph, EdgeKind, Node, NodeKind, NodeRole
+from codearchguard.analysis.dependencies import EXPLANATION_EDGES, EXPLANATION_HOPS
+from codearchguard.models import CodeGraph, EdgeKind, IMPACT_EDGES, INVOCATION_EDGES, Node, NodeKind, NodeRole
 
 
 SCHEMA = [
@@ -86,6 +87,7 @@ def _node_from_record(record) -> Node:
         content=data.get("content") or "",
         owner_symbol_id=data.get("owner_symbol_id") or "",
         source_type=data.get("source_type") or "",
+        test_selector=data.get("test_selector") or "",
     )
 
 
@@ -135,6 +137,7 @@ class Neo4jStore:
                 owner_symbol_id=node.owner_symbol_id,
                 source_type=node.source_type,
                 has_dynamic_warning=node.has_dynamic_warning,
+                test_selector=node.test_selector,
                 roles=sorted(role.value for role in node.roles),
                 repository_root=graph.repository_root,
                 commit_hash=graph.commit_hash,
@@ -158,7 +161,7 @@ class Neo4jStore:
                     for edge in graph.edges_of(kind)
                 ]
                 for index in range(0, len(rows), batch):
-                    properties = " {line: r.line}" if kind == EdgeKind.CALLS else ""
+                    properties = " {line: r.line}" if kind in IMPACT_EDGES else ""
                     session.run(
                         f"UNWIND $rows AS r "
                         f"MATCH (a:CodeNode {{snapshot_id: r.src}}), "
@@ -190,16 +193,39 @@ class Neo4jStore:
         graph.persisted_digest = rows[0]["digest"] if rows else ""
 
     def direct_callers(self, graph: CodeGraph, symbol: str) -> list[tuple[str, int]]:
+        kinds = "|".join(kind.value for kind in INVOCATION_EDGES)
         with self._driver.session() as session:
             rows = list(session.run(
                 "MATCH (target:CodeNode {snapshot_id: $target}) "
-                "OPTIONAL MATCH (caller:CodeNode)-[c:CALLS]->(target) "
+                f"OPTIONAL MATCH (caller:CodeNode)-[c:{kinds}]->(target) "
                 "RETURN DISTINCT caller.id AS caller, c.line AS line ORDER BY caller, line",
                 target=_snapshot_node_id(graph, symbol),
             ))
         if not rows:
             raise SnapshotNotFoundError(f"Missing symbol in saved Neo4j graph: {symbol}")
         return [(row["caller"], row["line"]) for row in rows if row["caller"] is not None]
+
+    def direct_callees(self, graph: CodeGraph, symbol: str) -> list[tuple[str, int]]:
+        kinds = "|".join(kind.value for kind in INVOCATION_EDGES)
+        with self._driver.session() as session:
+            rows = list(session.run(
+                "MATCH (caller:CodeNode {snapshot_id: $caller}) "
+                f"OPTIONAL MATCH (caller)-[c:{kinds}]->(target:CodeNode) "
+                "RETURN DISTINCT target.id AS callee, c.line AS line ORDER BY callee, line",
+                caller=_snapshot_node_id(graph, symbol),
+            ))
+        if not rows:
+            raise SnapshotNotFoundError(f"Missing symbol in saved Neo4j graph: {symbol}")
+        return [(row["callee"], row["line"]) for row in rows if row["callee"] is not None]
+
+    def has_dynamic_warnings(self, graph: CodeGraph) -> bool:
+        with self._driver.session() as session:
+            return any(session.run(
+                "MATCH (node:CodeNode) "
+                "WHERE node.snapshot_id STARTS WITH $prefix AND node.has_dynamic_warning "
+                "RETURN true AS warning LIMIT 1",
+                prefix=_snapshot_namespace(graph) + ":",
+            ))
 
     def blast_radius(
         self,
@@ -209,14 +235,13 @@ class Neo4jStore:
         include_containers: bool = True,
         max_nodes: int | None = None,
     ) -> list[Node]:
-        """Return a snapshot-scoped impact set via cycle-safe frontier BFS.
+        """Return a snapshot-scoped impact set via cycle-safe frontier BFS."""
+        return self._scope(graph, start_symbol, max_hops, include_containers, max_nodes, upstream=True)
 
-        When ``max_hops`` is ``None`` (the default), traversal is exhaustive
-        and matches the in-memory BFS: CALLS and INHERITS are traversed against
-        their stored direction; DEFINES is traversed with its stored direction.
-        Each BFS level runs a single 1-hop Cypher query over the current frontier
-        to avoid unbounded variable-length Cypher path enumeration.
-        """
+    def explanation_scope(self, graph, start_symbol, max_hops=EXPLANATION_HOPS):
+        return self._scope(graph, start_symbol, max_hops, True, None, upstream=False)
+
+    def _scope(self, graph, start_symbol, max_hops, include_containers, max_nodes, *, upstream):
         hops = _validated_hops(max_hops)
         node_limit = _validated_max_nodes(max_nodes)
         if not graph.persisted_digest:
@@ -228,14 +253,23 @@ class Neo4jStore:
             "MATCH (node:CodeNode {snapshot_id: $start_snapshot_id}) "
             f"RETURN {fields}"
         )
+        kinds = "|".join(kind.value for kind in IMPACT_EDGES)
+        if upstream:
+            match = f"MATCH (src:CodeNode)-[r:{kinds}|DEFINES]-(node:CodeNode)"
+            direction = """
+              AND ((type(r) <> 'DEFINES' AND endNode(r) = src)
+                OR (type(r) = 'DEFINES' AND startNode(r) = src
+                  AND (src.kind = 'Class' OR src.snapshot_id = $root_snapshot_id)))
+            """
+        else:
+            kinds = "|".join(kind.value for kind in EXPLANATION_EDGES)
+            match = f"MATCH (src:CodeNode)-[:{kinds}]->(node:CodeNode)"
+            direction = ""
         frontier_query = f"""
-            MATCH (src:CodeNode)-[r:CALLS|INHERITS|DEFINES]-(node:CodeNode)
+            {match}
             WHERE src.snapshot_id IN $frontier_snapshot_ids
               AND NOT node.snapshot_id IN $visited_snapshot_ids
-              AND (
-                (type(r) IN ['CALLS', 'INHERITS'] AND endNode(r) = src)
-                OR (type(r) = 'DEFINES' AND startNode(r) = src)
-              )
+              {direction}
             RETURN DISTINCT {fields} ORDER BY node.id
         """
         container_query = f"""
@@ -269,6 +303,7 @@ class Neo4jStore:
                         frontier_query,
                         frontier_snapshot_ids=frontier_snapshot_ids,
                         visited_snapshot_ids=visited_snapshot_ids,
+                        **({"root_snapshot_id": start_snapshot_id} if upstream else {}),
                     )
                 ]
                 next_frontier: list[str] = []
@@ -317,7 +352,7 @@ class Neo4jStore:
         start_symbol: str,
         max_hops: int | None = None,
     ) -> list[Node]:
-        """Return Test-role symbols inside a database-computed blast radius."""
+        """Return test functions inside a database-computed blast radius."""
         impacted = self.blast_radius(graph, start_symbol, max_hops=max_hops)
         return self._nodes_by_snapshot_ids(
             [_snapshot_node_id(graph, node.id) for node in impacted], label="Test"
@@ -345,6 +380,7 @@ class Neo4jStore:
     def _nodes_by_snapshot_ids(self, snapshot_ids: list[str], label: str) -> list[Node]:
         query = (
             f"MATCH (node:CodeNode:{label}) WHERE node.snapshot_id IN $snapshot_ids "
+            "AND node.kind = 'Function' "
             f"RETURN DISTINCT {self._node_fields('node')} ORDER BY node.id"
         )
         with self._driver.session() as session:
@@ -361,7 +397,7 @@ class Neo4jStore:
             f"{variable}.has_dynamic_warning AS has_dynamic_warning, "
             f"{variable}.roles AS roles, {variable}.content AS content, "
             f"{variable}.owner_symbol_id AS owner_symbol_id, "
-            f"{variable}.source_type AS source_type"
+            f"{variable}.source_type AS source_type, {variable}.test_selector AS test_selector"
         )
 
     @staticmethod

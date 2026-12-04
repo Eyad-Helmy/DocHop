@@ -12,8 +12,8 @@ from codearchguard.models import CodeGraph, Edge, EdgeKind, Node, NodeKind, Node
 from codearchguard.rag.document import Chunk
 from codearchguard.rag.ingestion import TOP_LEVEL_SKIP_DIRS, iter_markdown_files
 
-EXTRACTION_SCHEMA = 2
-CHUNK_SCHEMA = 2
+EXTRACTION_SCHEMA = 5
+CHUNK_SCHEMA = 3
 
 
 def _database():
@@ -63,7 +63,8 @@ def prepare_repository(repo, options=SnapshotOptions(), *, existing=None):
             data = json.loads(row[0])
             commit, dirty = _git_snapshot(root)
             graph = CodeGraph(repository_root=str(root), commit_hash=commit, is_dirty=dirty,
-                              snapshot_options=options, skipped_files=data["skipped_files"])
+                              snapshot_options=options, skipped_files=data["skipped_files"],
+                              symbol_aliases=data["symbol_aliases"])
             graph.content_fingerprint = fingerprint
             for item in data["nodes"]:
                 item["kind"] = NodeKind(item["kind"])
@@ -82,7 +83,8 @@ def prepare_repository(repo, options=SnapshotOptions(), *, existing=None):
         graph = result.graph
         data = {"nodes": [dict(asdict(n), roles=list(n.roles)) for n in graph.nodes.values()],
                 "edges": [asdict(e) for e in graph.edges],
-                "chunks": [asdict(c) for c in result.chunks], "skipped_files": graph.skipped_files}
+                "chunks": [asdict(c) for c in result.chunks], "skipped_files": graph.skipped_files,
+                "symbol_aliases": graph.symbol_aliases}
         if repository_fingerprint(root, options) != fingerprint or _git_snapshot(root)[0] != graph.commit_hash:
             raise ValueError("Repository changed during ingestion. Retry the question.")
         graph.content_fingerprint = fingerprint

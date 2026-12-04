@@ -1,23 +1,16 @@
 from __future__ import annotations
 
-from collections import deque
 from dataclasses import dataclass
 import re
 from typing import TYPE_CHECKING
 
-from llama_index.core import VectorStoreIndex
-from llama_index.core.schema import NodeWithScore
-
-from codearchguard.models import CodeGraph, EdgeKind
+from codearchguard.analysis.dependencies import compute_graph_blast_radius
+from codearchguard.models import CodeGraph
 from codearchguard.rag.document import Chunk
-from codearchguard.rag.llama_bm25_retriever import build_bm25_retriever
-from codearchguard.rag.llama_embedder import LlamaBGEEmbedder
-from codearchguard.rag.llama_vector_index import dense_nodes
-from codearchguard.rag.llama_hybrid_retriever import build_hybrid_retriever
-
 if TYPE_CHECKING:
-    from codearchguard.graph.neo4j_store import Neo4jStore
-
+    from llama_index.core import VectorStoreIndex
+    from llama_index.core.schema import NodeWithScore
+    from codearchguard.rag.llama_embedder import LlamaBGEEmbedder
 
 @dataclass
 class GraphScopedRetrievalResult:
@@ -29,82 +22,6 @@ class GraphScopedRetrievalResult:
     scoped_chunk_count: int
     total_chunk_count: int
     results: list[NodeWithScore]
-
-
-def compute_graph_blast_radius(
-    graph: CodeGraph,
-    start_symbol: str,
-    max_hops: int | None = None,
-    include_containers: bool = True,
-    neo4j_store: "Neo4jStore | None" = None,
-) -> set[str]:
-    """
-    Cycle-safe blast-radius traversal matching Milestone 1.5 rules:
-      - CALLS (reversed: dst -> src): upstream callers affected if dst changes
-      - INHERITS (reversed: dst -> src): subclasses affected if base dst changes
-      - DEFINES (forward: src -> dst): members defined inside affected container src
-    After BFS, optionally adds the enclosing Class/Module IDs of affected nodes
-    so module/class docstrings are included without pulling in unrelated siblings.
-
-    When a Neo4j store is supplied, its persisted snapshot is attempted first.
-    The existing in-memory BFS remains the fallback if that snapshot is absent
-    or the database connection is unavailable.
-    """
-    if start_symbol not in graph.nodes:
-        raise ValueError(f"Symbol '{start_symbol}' not found in CodeGraph.")
-
-    if neo4j_store is not None:
-        try:
-            persisted = neo4j_store.blast_radius(
-                graph,
-                start_symbol,
-                max_hops=max_hops,
-                include_containers=include_containers,
-            )
-            return {node.id for node in persisted}
-        except Exception as error:
-            if not _can_fall_back_from_neo4j(error):
-                raise
-
-    adjacency: dict[str, set[str]] = {nid: set() for nid in graph.nodes}
-    parent_container: dict[str, str] = {}
-
-    for edge in graph.edges:
-        if edge.kind == EdgeKind.CALLS:
-            adjacency.setdefault(edge.dst, set()).add(edge.src)
-        elif edge.kind == EdgeKind.INHERITS:
-            adjacency.setdefault(edge.dst, set()).add(edge.src)
-        elif edge.kind == EdgeKind.DEFINES:
-            adjacency.setdefault(edge.src, set()).add(edge.dst)
-            parent_container[edge.dst] = edge.src
-
-    visited: set[str] = {start_symbol}
-    queue: deque[tuple[str, int]] = deque([(start_symbol, 0)])
-
-    while queue:
-        current, hops = queue.popleft()
-        if max_hops is not None and hops >= max_hops:
-            continue
-        for neighbor in adjacency.get(current, ()):
-            if neighbor not in visited:
-                visited.add(neighbor)
-                queue.append((neighbor, hops + 1))
-
-    if include_containers:
-        for sym in list(visited):
-            curr = parent_container.get(sym)
-            while curr:
-                visited.add(curr)
-                curr = parent_container.get(curr)
-
-    return visited
-
-
-def _can_fall_back_from_neo4j(error: Exception) -> bool:
-    """Only expected persistence/connection failures activate local traversal."""
-    if isinstance(error, (LookupError, OSError, ConnectionError, TimeoutError)):
-        return True
-    return error.__class__.__module__.startswith("neo4j.exceptions")
 
 
 def _chunk_mentions_blast_symbol(text: str, blast_symbols: set[str]) -> bool:
@@ -152,6 +69,9 @@ DEFAULT_TOP_K = 5
 
 
 def _dense_retriever(chunks, embedder, top_k, cache_embeddings):
+    from llama_index.core import VectorStoreIndex
+    from codearchguard.rag.llama_vector_index import dense_nodes
+
     nodes = dense_nodes(chunks, embedder)
     if cache_embeddings:
         from codearchguard.rag.prepared import hydrate_scope_embeddings
@@ -198,7 +118,7 @@ def retrieve_graph_scoped(
 ) -> GraphScopedRetrievalResult:
     """
     Run Hybrid (BGE Vector + BM25 Reciprocal Rank Fusion) retrieval restricted
-    strictly to chunks in the upstream blast radius of `start_symbol` (FR-09).
+    over the supplied symbol scope, defaulting to upstream impact (FR-09).
     """
     if not query.strip():
         raise ValueError("Query cannot be empty.")
@@ -222,6 +142,9 @@ def retrieve_graph_scoped(
         )
 
     effective_top_k = min(similarity_top_k, len(scoped_chunks))
+
+    from codearchguard.rag.llama_bm25_retriever import build_bm25_retriever
+    from codearchguard.rag.llama_hybrid_retriever import build_hybrid_retriever
 
     scoped_vector_retriever = _dense_retriever(scoped_chunks, embedder, effective_top_k,
                                                cache_embeddings or base_vector_index is not None)

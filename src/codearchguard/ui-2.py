@@ -34,14 +34,13 @@ if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
 from codearchguard.analysis.source import read_source, physical_lines
-from codearchguard.models import CodeGraph, EdgeKind, NodeKind, SnapshotOptions
+from codearchguard.models import CodeGraph, EdgeKind, INVOCATION_EDGES, NodeKind, SnapshotOptions
 from codearchguard.rag.document import Chunk
 from codearchguard.rag.graph_scoped_retriever import (
     compute_graph_blast_radius,
     filter_chunks_by_blast_radius,
 )
 from codearchguard.rag.evidence import check_snapshot
-from codearchguard.rag.llama_vector_index import hydrate_chunks
 from codearchguard.rag.prepared import embedding_model_key, prepare_repository
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -125,21 +124,26 @@ def _render_static_png(graph: CodeGraph, blast_set: set[str], out_file: Path) ->
     import matplotlib.pyplot as plt
     import networkx as nx
 
-    node_colors = {NodeKind.MODULE: "#4A90D9", NodeKind.CLASS: "#E8A838", NodeKind.FUNCTION: "#5BB85D", NodeKind.DOC_CHUNK: "#A78BFA"}
-    node_sizes = {NodeKind.MODULE: 3200, NodeKind.CLASS: 2200, NodeKind.FUNCTION: 1400, NodeKind.DOC_CHUNK: 900}
+    node_colors = {NodeKind.MODULE: "#4A90D9", NodeKind.CLASS: "#E8A838", NodeKind.FUNCTION: "#5BB85D",
+                   NodeKind.VARIABLE: "#2DD4BF", NodeKind.DOC_CHUNK: "#A78BFA"}
+    node_sizes = {NodeKind.MODULE: 3200, NodeKind.CLASS: 2200, NodeKind.FUNCTION: 1400,
+                  NodeKind.VARIABLE: 1100, NodeKind.DOC_CHUNK: 900}
     edge_styles = {
         EdgeKind.DEFINES: dict(edge_color="#888888", style="dotted", width=1.2),
         EdgeKind.IMPORTS: dict(edge_color="#4A90D9", style="dashed", width=1.8),
         EdgeKind.CALLS: dict(edge_color="#E05252", style="solid", width=2.2),
+        EdgeKind.INITIALIZES: dict(edge_color="#FB923C", style="solid", width=2),
+        EdgeKind.REFERENCES: dict(edge_color="#2DD4BF", style="dashed", width=1.8),
+        EdgeKind.USES_FIXTURE: dict(edge_color="#F472B6", style="dashed", width=1.8),
         EdgeKind.INHERITS: dict(edge_color="#9B59B6", style="solid", width=2.2),
     }
 
-    G = nx.DiGraph()
+    G = nx.MultiDiGraph()
     for node in graph.nodes.values():
         G.add_node(node.id, kind=node.kind)
     for edge in graph.edges:
         if edge.kind in edge_styles:
-            G.add_edge(edge.src, edge.dst, kind=edge.kind)
+            G.add_edge(edge.src, edge.dst, key=edge.kind, kind=edge.kind)
 
     fig, ax = plt.subplots(figsize=(18, 11))
     fig.patch.set_facecolor("#0F172A")
@@ -182,7 +186,7 @@ def _render_static_png(graph: CodeGraph, blast_set: set[str], out_file: Path) ->
             nx.draw_networkx_edges(G, pos, edgelist=edges, edge_color=style["edge_color"], style=style["style"], width=style["width"], arrows=True, arrowsize=15, alpha=0.85, ax=ax)
 
     handles = [mpatches.Patch(color=node_colors[k], label=k.value) for k in NodeKind] + [
-        mpatches.Patch(color=edge_styles[k]["edge_color"], label=k.value) for k in EdgeKind
+        mpatches.Patch(color=style["edge_color"], label=kind.value) for kind, style in edge_styles.items()
     ]
     ax.legend(handles=handles, loc="upper left", fontsize=9, facecolor="#1E293B", edgecolor="#475569", labelcolor="white")
     plt.tight_layout()
@@ -215,6 +219,7 @@ class DemoEngine:
     def __init__(self, snapshot_options=SnapshotOptions()):
         self.snapshot_options = snapshot_options
         self._lock = threading.RLock()
+        self._vector_lock = threading.Lock()
         self.repos: dict[str, RepoCacheEntry] = {}
         self.current_repo_key: str | None = None
         self._bge_embedder: Any = None
@@ -227,24 +232,14 @@ class DemoEngine:
         if self._bge_status == "unavailable":
             return None
         try:
-            from codearchguard.rag.llama_embedder import LlamaBGEEmbedder
+            from codearchguard.rag.answer import load_ask_embedder
             self._bge_status = "loading"
-            self._bge_embedder = LlamaBGEEmbedder()
+            self._bge_embedder = load_ask_embedder()
             self._bge_status = "ready"
             return self._bge_embedder
         except Exception:
             self._bge_status = "unavailable"
             return None
-
-    def warmup_background(self):
-        def _worker():
-            try:
-                self.load_repository("tests/fixtures/sample_repo")
-            except Exception:
-                pass
-            self.try_get_bge_embedder()
-
-        threading.Thread(target=_worker, daemon=True).start()
 
     def load_repository(self, repo_path_str: str, force_reload: bool = False) -> RepoCacheEntry:
         with self._lock:
@@ -263,22 +258,9 @@ class DemoEngine:
             cached = self.repos.get(cache_key)
             existing = (cached.graph, cached.chunks) if cached and not force_reload else None
             graph, chunks = prepare_repository(candidate, self.snapshot_options, existing=existing)
-            embedder = self.try_get_bge_embedder()
-            model_key = embedding_model_key(embedder) if embedder else None
-            if (cached and graph is cached.graph and model_key == cached.vector_model
-                    and (embedder is None or (model_key and cached.has_dense_vectors))):
+            if cached and graph is cached.graph:
                 self.current_repo_key = cache_key
                 return cached
-
-            has_dense = False
-            vector_source = "BM25"
-            if chunks and embedder is not None:
-                try:
-                    hydrate_chunks(chunks, embedder)
-                    has_dense = True
-                    vector_source = embedder.model_name
-                except (OSError, RuntimeError, ValueError):
-                    pass
 
             bm25 = FastBM25Index(chunks)
             chunk_id_to_idx = {c.id: idx for idx, c in enumerate(chunks)}
@@ -291,7 +273,7 @@ class DemoEngine:
             defines_map: dict[str, list[str]] = defaultdict(list)
 
             for edge in sorted(graph.edges, key=lambda e: (e.src, e.dst)):
-                if edge.kind == EdgeKind.CALLS:
+                if edge.kind in INVOCATION_EDGES:
                     callers_map[edge.dst].append(edge.src)
                     callees_map[edge.src].append(edge.dst)
                 elif edge.kind == EdgeKind.INHERITS:
@@ -313,15 +295,15 @@ class DemoEngine:
                 rel_or_display_path=rel_display,
                 graph=graph,
                 chunks=chunks,
-                vector_model=model_key,
+                vector_model=None,
                 bm25=bm25,
                 chunk_id_to_idx=chunk_id_to_idx,
-                has_dense_vectors=has_dense,
-                vector_source=vector_source,
+                has_dense_vectors=False,
+                vector_source="BM25 (vectors on demand)",
                 load_time_ms=elapsed_ms,
                 parent_container=parent_container,
-                callers_map=dict(callers_map),
-                callees_map=dict(callees_map),
+                callers_map={key: sorted(set(value)) for key, value in callers_map.items()},
+                callees_map={key: sorted(set(value)) for key, value in callees_map.items()},
                 subclasses_map=dict(subclasses_map),
                 bases_map=dict(bases_map),
                 defines_map=dict(defines_map),
@@ -540,7 +522,7 @@ class DemoEngine:
         if sym == target_symbol:
             return "Target Symbol", "Primary refactoring target selected by developer"
         if sym in direct_callers:
-            return "Direct Caller", f"Directly calls {target_symbol} (CALLS edge reversed)"
+            return "Direct Caller", f"Invokes {target_symbol} at a recorded call or initialization site"
         if sym in direct_subclasses:
             return "Direct Subclass", f"Inherits from {target_symbol} (INHERITS edge reversed)"
         if sym in direct_defines:
@@ -562,7 +544,7 @@ class DemoEngine:
             if callee in direct_defines:
                 return "Constructor / Method Caller", f"Calls member {callee} of {target_symbol}"
 
-        return "Transitive Impact", f"Upstream transitive dependency in {target_symbol}'s call/inheritance chain"
+        return "Impact Scope", f"Dependency or enclosing context for {target_symbol}"
 
     def compute_blast_details(
         self,
@@ -636,13 +618,31 @@ class DemoEngine:
             "elapsed_ms": elapsed_ms,
         }
 
+    def _prepare_preview_vectors(self, entry: RepoCacheEntry):
+        with self._vector_lock:
+            embedder = self.try_get_bge_embedder()
+            if embedder is None or not entry.chunks:
+                entry.vector_source = "BM25"
+                return None
+            if entry.vector_model is None:
+                try:
+                    from codearchguard.rag.llama_vector_index import hydrate_chunks
+
+                    hydrate_chunks(entry.chunks, embedder)
+                    entry.vector_model = embedding_model_key(embedder)
+                    entry.has_dense_vectors = True
+                    entry.vector_source = embedder.model_name
+                except (OSError, RuntimeError, ValueError):
+                    entry.vector_source = "BM25"
+            return embedder if entry.has_dense_vectors else None
+
     def _get_query_vector(self, entry: RepoCacheEntry, query: str, query_tokens: list[str]) -> list[float] | None:
+        embedder = self._prepare_preview_vectors(entry)
         cleaned = query.strip()
         key = (entry.vector_model, cleaned)
         if key in self._query_vec_cache:
             return self._query_vec_cache[key]
 
-        embedder = self.try_get_bge_embedder()
         if embedder is not None:
             try:
                 vec = embedder.embed_query(cleaned)
@@ -997,6 +997,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
     .kind-Module { background: rgba(56, 189, 248, 0.18); color: #38BDF8; border: 1px solid rgba(56, 189, 248, 0.4); }
     .kind-Class { background: rgba(245, 158, 11, 0.18); color: #FBBF24; border: 1px solid rgba(245, 158, 11, 0.4); }
     .kind-Function { background: rgba(16, 185, 129, 0.18); color: #34D399; border: 1px solid rgba(16, 185, 129, 0.4); }
+    .kind-Variable { color: #2DD4BF; border: 1px solid #2DD4BF; }
 
     .rel-section { margin-bottom: 10px; }
     .rel-title { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 5px; }
@@ -1177,9 +1178,13 @@ INDEX_HTML = r"""<!DOCTYPE html>
               <label class="filter-chip"><input type="checkbox" checked onchange="toggleNodeKind('Module', this.checked)" /><span class="dot" style="background:var(--blue)"></span>Module</label>
               <label class="filter-chip"><input type="checkbox" checked onchange="toggleNodeKind('Class', this.checked)" /><span class="dot" style="background:var(--amber)"></span>Class</label>
               <label class="filter-chip"><input type="checkbox" checked onchange="toggleNodeKind('Function', this.checked)" /><span class="dot" style="background:var(--emerald)"></span>Function</label>
+              <label class="filter-chip"><input type="checkbox" checked onchange="toggleNodeKind('Variable', this.checked)" /><span class="dot" style="background:#2DD4BF"></span>Variable</label>
               <span style="color:var(--border);">|</span>
               <strong style="color:var(--text-main);">Edges:</strong>
               <label class="filter-chip"><input type="checkbox" checked onchange="toggleEdgeKind('CALLS', this.checked)" /><span style="color:var(--crimson)">━━ CALLS</span></label>
+              <label class="filter-chip"><input type="checkbox" checked onchange="toggleEdgeKind('INITIALIZES', this.checked)" /><span style="color:#FB923C">━━ INITIALIZES</span></label>
+              <label class="filter-chip"><input type="checkbox" checked onchange="toggleEdgeKind('REFERENCES', this.checked)" /><span style="color:#2DD4BF">╌╌ REFERENCES</span></label>
+              <label class="filter-chip"><input type="checkbox" checked onchange="toggleEdgeKind('USES_FIXTURE', this.checked)" /><span style="color:#F472B6">╌╌ USES_FIXTURE</span></label>
               <label class="filter-chip"><input type="checkbox" checked onchange="toggleEdgeKind('INHERITS', this.checked)" /><span style="color:var(--purple)">━━ INHERITS</span></label>
               <label class="filter-chip"><input type="checkbox" checked onchange="toggleEdgeKind('IMPORTS', this.checked)" /><span style="color:var(--blue)">╌╌ IMPORTS</span></label>
               <label class="filter-chip"><input type="checkbox" checked onchange="toggleEdgeKind('DEFINES', this.checked)" /><span style="color:var(--text-muted)">┄┄ DEFINES</span></label>
@@ -1388,7 +1393,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
             <h3 style="margin-top:8px;">2. Cycle-Safe Refactoring Blast Radius</h3>
             <p>Click the button below to simulate modifying <code>shop.models.Item</code>:</p>
             <ul>
-              <li>CodeArchGuard traverses reversed <code>CALLS</code> (callers), reversed <code>INHERITS</code> (subclasses like <code>DiscountedItem</code>), and forward <code>DEFINES</code>.</li>
+              <li>Impact follows callers, subclasses, references and test dependencies. Enclosing modules reached through a dependency provide context.</li>
               <li>It highlights the 8 affected symbols while proving that <code>shop.billing.calculate_total</code> and <code>shop.billing.helper</code> are <b>100% isolated</b>.</li>
             </ul>
           </div>
@@ -1425,9 +1430,11 @@ INDEX_HTML = r"""<!DOCTYPE html>
     let BLAST_TARGET = null;
     let SEARCH_QUERY = '';
     let REQ_COUNTER = 0;
+    let REPO_LOADING = false;
 
-    const VISIBLE_NODE_KINDS = { Module: true, Class: true, Function: true };
-    const VISIBLE_EDGE_KINDS = { CALLS: true, INHERITS: true, IMPORTS: true, DEFINES: true };
+    const VISIBLE_NODE_KINDS = { Module: true, Class: true, Function: true, Variable: true };
+    const VISIBLE_EDGE_KINDS = { CALLS: true, INITIALIZES: true, REFERENCES: true, USES_FIXTURE: true,
+      INHERITS: true, IMPORTS: true, DEFINES: true };
 
     const canvas = document.getElementById('graphCanvas');
     const ctx = canvas.getContext('2d');
@@ -1444,8 +1451,9 @@ INDEX_HTML = r"""<!DOCTYPE html>
     let PHYSICS_TICKS = 0;
     let ANIM_FRAME = null;
 
-    const NODE_COLORS = { Module: '#38BDF8', Class: '#F59E0B', Function: '#10B981' };
-    const EDGE_COLORS = { CALLS: '#EF4444', INHERITS: '#A855F7', IMPORTS: '#38BDF8', DEFINES: '#64748B' };
+    const NODE_COLORS = { Module: '#38BDF8', Class: '#F59E0B', Function: '#10B981', Variable: '#2DD4BF' };
+    const EDGE_COLORS = { CALLS: '#EF4444', INITIALIZES: '#FB923C', REFERENCES: '#2DD4BF',
+      USES_FIXTURE: '#F472B6', INHERITS: '#A855F7', IMPORTS: '#38BDF8', DEFINES: '#64748B' };
 
     function escapeHtml(str) {
       if (!str) return '';
@@ -1478,11 +1486,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
         }
       } else {
         document.getElementById('tab-' + tabName).classList.add('active');
-        if (tabName === 'rag') {
-          if (!document.getElementById('globalRagColumn').innerHTML.trim()) {
-            runComparativeRag();
-          }
-        } else if (tabName === 'chunks') {
+        if (tabName === 'chunks') {
           renderChunksTable();
         }
       }
@@ -1490,29 +1494,33 @@ INDEX_HTML = r"""<!DOCTYPE html>
 
     async function switchRepo(repoPath, pillId) {
       document.getElementById('repoPathInput').value = repoPath;
+      if (!await fetchAndLoadRepo(repoPath)) return;
       document.querySelectorAll('.repo-pill').forEach(p => p.classList.remove('active'));
       if (pillId && document.getElementById(pillId)) {
         document.getElementById(pillId).classList.add('active');
       }
-      await fetchAndLoadRepo(repoPath);
     }
 
     async function loadCustomRepo() {
       const path = document.getElementById('repoPathInput').value.trim();
+      if (!await fetchAndLoadRepo(path)) return;
       document.querySelectorAll('.repo-pill').forEach(p => p.classList.remove('active'));
-      await fetchAndLoadRepo(path);
     }
 
     async function fetchAndLoadRepo(repoPath) {
       const myReq = ++REQ_COUNTER;
+      const askButton = document.getElementById('askSubmit');
+      const status = document.getElementById('kpi-latency');
+      REPO_LOADING = true;
+      askButton.disabled = true;
+      status.title = '';
+      status.textContent = 'Analyzing…';
       try {
-        document.getElementById('kpi-latency').textContent = 'Loading...';
         const res = await fetch('/api/analyze?repo=' + encodeURIComponent(repoPath));
         const data = await res.json();
         if (myReq !== REQ_COUNTER) return;
         if (!res.ok || data.error) {
-          alert('Error loading repository: ' + (data.error || res.statusText));
-          return;
+          throw new Error(data.error || res.statusText);
         }
         REPO_DATA = data;
         document.getElementById('qualityStatus').textContent = '';
@@ -1528,6 +1536,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
 
         document.getElementById('globalRagColumn').innerHTML = '';
         document.getElementById('scopedRagColumn').innerHTML = '';
+        document.getElementById('ragFunnelBanner').textContent = '';
 
         updateKpiStrip(data);
         populateSymbolDropdowns(data);
@@ -1540,11 +1549,20 @@ INDEX_HTML = r"""<!DOCTYPE html>
         }
         if (ACTIVE_TAB === 'blast') {
           runBlastRadius();
-        } else if (ACTIVE_TAB === 'rag') {
-          runComparativeRag();
         }
+        return true;
       } catch (err) {
-        console.error(err);
+        if (myReq === REQ_COUNTER) {
+          status.textContent = 'Load failed';
+          status.title = err.message;
+          alert('Error loading repository: ' + err.message);
+        }
+        return false;
+      } finally {
+        if (myReq === REQ_COUNTER) {
+          REPO_LOADING = false;
+          askButton.disabled = false;
+        }
       }
     }
 
@@ -1655,7 +1673,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
         }
       } else if (allNodes.length > MAX_CANVAS_NODES) {
         // Balanced quota across visible kinds so Modules+Classes never crowd out Functions!
-        const byKind = { Module: [], Class: [], Function: [] };
+        const byKind = { Module: [], Class: [], Function: [], Variable: [] };
         allNodes.forEach(n => {
           if (byKind[n.kind]) byKind[n.kind].push(n);
         });
@@ -1668,13 +1686,12 @@ INDEX_HTML = r"""<!DOCTYPE html>
         };
         Object.values(byKind).forEach(arr => arr.sort((a, b) => scoreNode(b) - scoreNode(a)));
 
-        const enabledKinds = ['Module', 'Class', 'Function'].filter(k => VISIBLE_NODE_KINDS[k] && byKind[k].length > 0);
+        const enabledKinds = Object.keys(byKind).filter(k => VISIBLE_NODE_KINDS[k] && byKind[k].length > 0);
         if (enabledKinds.length === 1) {
           activeNodes = byKind[enabledKinds[0]].slice(0, MAX_CANVAS_NODES);
         } else {
-          // Reserve ~20% Modules, ~25% Classes, ~55% Functions
           const picked = new Set();
-          const quotas = { Module: 28, Class: 34, Function: 78 };
+          const quotas = { Module: 25, Class: 30, Function: 70, Variable: 15 };
           enabledKinds.forEach(k => {
             byKind[k].slice(0, quotas[k] || 50).forEach(n => picked.add(n));
           });
@@ -1857,7 +1874,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
         ctx.globalAlpha = inBlast ? 0.85 : 0.12;
         ctx.lineWidth = inBlast ? (e.kind === 'DEFINES' ? 1.3 : 2.1) : 1.0;
 
-        if (e.kind === 'IMPORTS') ctx.setLineDash([6, 4]);
+        if (['IMPORTS', 'REFERENCES', 'USES_FIXTURE'].includes(e.kind)) ctx.setLineDash([6, 4]);
         else if (e.kind === 'DEFINES') ctx.setLineDash([2, 3]);
         else ctx.setLineDash([]);
 
@@ -2245,7 +2262,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
 
     async function askRepository() {
       const question = document.getElementById('askQuestion').value.trim();
-      if (!question || !REPO_DATA) return;
+      if (!question || !REPO_DATA || REPO_LOADING) return;
       const repo = REPO_DATA;
       const output = document.getElementById('askAnswer');
       const sources = document.getElementById('askSources');
@@ -2254,36 +2271,45 @@ INDEX_HTML = r"""<!DOCTYPE html>
       output.textContent = 'Searching repository…';
       sources.replaceChildren();
       try {
-        const response = await fetch('/api/ask', {method:'POST',
+        const response = await fetch('/api/ask', {method:'POST', signal:AbortSignal.timeout(90000),
           headers:{'Content-Type':'application/json'},
           body:JSON.stringify({question, symbol:document.getElementById('askSymbol').value,
                                repo:repo.repo_path})});
         const data = await response.json();
-        if (repo !== REPO_DATA) return;
+        if (repo !== REPO_DATA || REPO_LOADING) return;
         if (!response.ok) throw new Error(data.error);
         if (!await showAnswerSnapshot(repo, data.snapshot)) return;
+        const skipped = Object.entries(data.skipped_files || {}).map(([path, reason]) => 'Skipped ' + path + ': ' + reason);
+        const times = data.timings_ms;
+        const seconds = ms => ((ms || 0) / 1000).toFixed(1) + ' s';
+        const timing = times && data.route !== 'graph' ? [
+          'Model startup ' + seconds((times.embedding_import || 0) + (times.embedding_init || 0)),
+          'Retrieval ' + seconds(times.retrieval),
+          'Generation ' + seconds(times.generation)
+        ].join(' | ') : '';
         output.textContent = [data.route + ' — ' + data.reason, data.graph_backend, data.target,
           'Snapshot ' + (data.snapshot || 'unavailable') + ' | ' + data.elapsed_ms + ' ms',
-          data.dynamic_warning ? 'Static analysis detected dynamic behavior in this symbol.' : '',
-          data.answer].filter(Boolean).join('\n');
+          timing, data.answer, ...skipped].filter(Boolean).join('\n');
         for (const item of data.sources) {
           const block = document.createElement('details');
           const label = document.createElement('summary');
-          label.textContent = '[' + item.id + '] ' + item.file + ':' + item.start + '-' + item.end;
+          const lines = item.start === item.end ? item.start : item.start + '-' + item.end;
+          label.textContent = '[' + item.id + '] ' + item.file + ':' + lines;
           const excerpt = document.createElement('pre');
           excerpt.textContent = item.excerpt;
           block.append(label, excerpt);
           sources.append(block);
         }
-      } catch (e) { if (repo.repo_path === REPO_DATA.repo_path) output.textContent = e.message; }
-      finally { button.disabled = false; }
+      } catch (e) { if (repo.repo_path === REPO_DATA.repo_path) output.textContent =
+        e.name === 'TimeoutError' ? 'Ask exceeded 90 seconds. The browser stopped waiting.' : e.message; }
+      finally { button.disabled = REPO_LOADING; }
     }
 
     async function compareAnswers() {
       const repo = REPO_DATA;
       const question = document.getElementById('ragQueryInput').value.trim();
       const symbol = document.getElementById('ragSymbolSelect').value;
-      if (!repo || !question || !symbol) return;
+      if (!repo || !question || !symbol || REPO_LOADING) return;
       const status = document.getElementById('qualityStatus');
       const container = document.getElementById('qualityArms');
       const button = document.getElementById('compareAnswers');
@@ -2296,7 +2322,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
           body:JSON.stringify({repo:repo.repo_path, question, symbol,
             top_k:Number(document.getElementById('ragTopK').value)})});
         const data = await response.json();
-        if (repo !== REPO_DATA) return;
+        if (repo !== REPO_DATA || REPO_LOADING) return;
         if (!response.ok) throw new Error(data.error);
         if (!await showAnswerSnapshot(repo, data.snapshot)) return;
         status.textContent = [data.question, data.target, data.embedding_model, data.generation_model,
@@ -2329,17 +2355,22 @@ INDEX_HTML = r"""<!DOCTYPE html>
     }
 
     async function runComparativeRag() {
+      const repo = REPO_DATA;
       const query = document.getElementById('ragQueryInput').value.trim();
       const sym = document.getElementById('ragSymbolSelect').value;
       const topK = document.getElementById('ragTopK').value || '4';
-      if (!query || !sym) return;
+      if (!query || !sym || !repo || REPO_LOADING) return;
 
+      const banner = document.getElementById('ragFunnelBanner');
+      banner.textContent = 'Preparing retrieval preview…';
       try {
         const res = await fetch(`/api/rag?query=${encodeURIComponent(query)}&symbol=${encodeURIComponent(sym)}&top_k=${encodeURIComponent(topK)}`);
         const d = await res.json();
-        if (!res.ok || d.error) return;
+        if (repo !== REPO_DATA || REPO_LOADING) return;
+        if (!res.ok || d.error) throw new Error(d.error || res.statusText);
 
         document.getElementById('kpi-latency').textContent = `⚡ ${d.elapsed_ms} ms`;
+        document.getElementById('kpi-engine-mode').textContent = d.vector_source;
 
         document.getElementById('ragFunnelBanner').innerHTML = `
           <div class="funnel-steps">
@@ -2399,7 +2430,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
           d.scoped_results.map(item => renderCard(item, true)).join('') ||
           '<div style="color:var(--text-muted); padding:20px;">No chunks in blast radius matched.</div>';
       } catch (err) {
-        console.error(err);
+        if (repo === REPO_DATA && !REPO_LOADING) banner.textContent = err.message;
       }
     }
 
@@ -2509,12 +2540,19 @@ class CodeArchGuardHTTPHandler(BaseHTTPRequestHandler):
                     raise ValueError("Choose a top-k between 1 and 10.")
                 return self._send_json(compare_repository(entry.repo_path, body["symbol"], body["question"], top_k,
                                                           snapshot_options=ENGINE.snapshot_options))
-            from codearchguard.rag.answer import ask_repository
+            from codearchguard.rag.answer import InvalidAnswerError, ask_repository
 
             started = time.perf_counter()
             result = {}
-            result["answer"] = ask_repository(entry.repo_path, body.get("symbol") or None,
-                                              body["question"], details=result, snapshot_options=ENGINE.snapshot_options)
+            metrics = {}
+            try:
+                result["answer"] = ask_repository(entry.repo_path, body.get("symbol") or None,
+                                                  body["question"], details=result, metrics=metrics,
+                                                  snapshot_options=ENGINE.snapshot_options)
+            except InvalidAnswerError as error:
+                result["status"] = "invalid_answer"
+                result["answer"] = str(error).partition("\n")[0] + "\nExpand the verified excerpts below."
+            result["timings_ms"] = metrics.get("timings_ms", {})
             result["elapsed_ms"] = round((time.perf_counter() - started) * 1000)
             self._send_json(result)
         except (ValueError, KeyError, TypeError, AttributeError, RuntimeError) as exc:
@@ -2598,11 +2636,30 @@ def find_available_port(start_port: int = 7860, max_attempts: int = 25) -> int:
     return start_port
 
 
+def _warm_ranked_ask():
+    """Overlap optional model startup with browser launch and repository selection."""
+    import logging
+    try:
+        from dotenv import load_dotenv
+        from codearchguard.rag.answer import configured_model, load_ask_embedder
+        load_dotenv(Path.cwd() / ".env", override=False)
+        model = configured_model()
+    except (ImportError, ValueError, RuntimeError):
+        return
+    try:
+        load_ask_embedder()
+        if model.startswith("openrouter/"):
+            from openai import AsyncOpenAI
+        else:
+            from litellm import completion
+    except Exception:
+        logging.getLogger(__name__).warning("Ranked Ask warm-up failed; Ask will retry.", exc_info=True)
+
+
 def main(port: int = 7860, share: bool = False, open_browser: bool = True) -> None:
     actual_port = find_available_port(port)
-    ENGINE.warmup_background()
-
     server = ThreadingHTTPServer(("127.0.0.1", actual_port), CodeArchGuardHTTPHandler)
+    threading.Thread(target=_warm_ranked_ask, daemon=True).start()
     url = f"http://127.0.0.1:{actual_port}"
 
     print("\n" + "=" * 68)

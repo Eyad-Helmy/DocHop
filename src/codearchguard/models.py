@@ -8,6 +8,7 @@ class NodeKind(str, Enum):
     MODULE = "Module"
     CLASS = "Class"
     FUNCTION = "Function"
+    VARIABLE = "Variable"
     DOC_CHUNK = "DocChunk"
 
 
@@ -22,9 +23,16 @@ class EdgeKind(str, Enum):
     DEFINES = "DEFINES"      # Module/Class -> Class/Function
     IMPORTS = "IMPORTS"      # Module -> Module
     TESTS = "TESTS"
-    CALLS = "CALLS"          # Function -> Function
+    CALLS = "CALLS"          # Call site -> function or constructed class
+    INITIALIZES = "INITIALIZES"  # Constructor call site -> resolved __init__
+    REFERENCES = "REFERENCES"    # Read, decorator or callback reference
+    USES_FIXTURE = "USES_FIXTURE"  # Test or fixture -> pytest fixture
     INHERITS = "INHERITS"    # Class -> Class
     DOCUMENTED_BY = "DOCUMENTED_BY"  # Symbol -> documentation chunk
+
+
+INVOCATION_EDGES = (EdgeKind.CALLS, EdgeKind.INITIALIZES)
+IMPACT_EDGES = (*INVOCATION_EDGES, EdgeKind.INHERITS, EdgeKind.REFERENCES, EdgeKind.USES_FIXTURE, EdgeKind.TESTS)
 
 
 @dataclass(frozen=True)
@@ -44,6 +52,7 @@ class Node:
     docstring_first_line: int = 0
     docstring_last_line: int = 0
     docstring_lines_aligned: bool = False
+    test_selector: str = ""
 
 
 @dataclass(frozen=True)
@@ -78,6 +87,7 @@ class CodeGraph:
     persisted_digest: str = ""
     snapshot_options: SnapshotOptions = field(default_factory=SnapshotOptions)
     skipped_files: dict[str, str] = field(default_factory=dict)
+    symbol_aliases: dict[str, str] = field(default_factory=dict)
 
     def add_node(self, node: Node) -> None:
         self.nodes[node.id] = node
