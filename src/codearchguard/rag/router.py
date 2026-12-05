@@ -63,6 +63,12 @@ _LEADING_CHANGE = re.compile(
 )
 _EXPLICIT_NAME = re.compile(r"\?\s+(?:the )?(?:python (?:name|identifier)|symbol) is (`?[\w.]+`?)$", re.I)
 _TEST_FOLLOW_UP = re.compile(r"(?:which|what)\b.*\btests?\b.*\b(?:run|rerun)\b", re.IGNORECASE)
+_OVERVIEW = re.compile(
+    r"(?:how (?:is|are) (?:this|the) (?:project|repo(?:sitory)?|codebase) (?:organized|structured|laid out)"
+    r"|what is the (?:architecture|structure|layout|organization) of (?:this|the) (?:project|repo(?:sitory)?|codebase)"
+    r"|(?:show|describe|summarize) (?:the )?(?:project|repo(?:sitory)?|codebase) (?:overview|structure|layout|architecture))",
+    re.IGNORECASE,
+)
 _MENTION = re.compile(r"`?([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)(?:\(\))?`?")
 _GENERIC_NAMES = {"app", "code", "function", "method", "module", "test", "tests"}
 
@@ -128,6 +134,14 @@ def plan_query(symbol: str | None, question: str, graph: CodeGraph) -> QueryRout
             candidates = {name for name in candidates if graph.nodes[name].kind == NodeKind.FUNCTION}
         if candidates or (symbol and subject.lower() in _CONTEXT):
             return QueryRoute("hybrid", _REASONS["explain"], _target(subject, symbol, graph, candidates), "explain")
+    if not symbol and _OVERVIEW.fullmatch(text):
+        return QueryRoute(
+            "hybrid",
+            "Repository overview combines analyzed module structure with documentation excerpts.",
+            None,
+            "overview",
+            explanation=text,
+        )
     if symbol:
         target = resolve_symbol(symbol, graph)
         if is_explanation(question):

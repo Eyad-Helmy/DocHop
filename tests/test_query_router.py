@@ -193,3 +193,29 @@ def test_ask_resolves_cached_aliases_and_returns_callees_and_tests_without_a_pro
     assert "python -m pytest" in test_answer and "test_billing.py::test_total" in test_answer
     assert details["test_selectors"] == ["test_billing.py::test_total"]
     provider.assert_not_called()
+
+
+def test_overview_question_summarizes_repo_and_falls_back_without_provider(tmp_path, monkeypatch):
+    from codearchguard.rag import answer
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "cache"))
+    monkeypatch.delenv("CAG_NEO4J_URI", raising=False)
+    pkg = tmp_path / "pkg"
+    pkg.mkdir()
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    (pkg / "app.py").write_text("def run():\n    return 1\n\nif __name__ == '__main__':\n    run()\n", encoding="utf-8")
+    (tmp_path / "test_app.py").write_text("from pkg.app import run\n\ndef test_run():\n    assert run() == 1\n", encoding="utf-8")
+    provider = Mock(side_effect=ValueError("No test provider"))
+    monkeypatch.setattr(answer, "configured_model", provider)
+    details = {}
+    graph_only = answer.ask_repository(tmp_path, None, "How is this project organized?",
+                                       route_mode="graph", details=details)
+    assert (details["route"], details["operation"], details["status"]) == ("graph", "overview", "answered")
+    assert "pkg: app.py" in graph_only and "tests/:" not in graph_only and "more" not in graph_only
+    assert any(source["file"] == "pkg/app.py" for source in details["sources"])
+    provider.assert_not_called()
+
+    hybrid = answer.ask_repository(tmp_path, None, "How is this project organized?", details=details)
+    assert (details["route"], details["operation"], details["status"]) == ("hybrid", "overview", "partial")
+    assert graph_only in hybrid and "Explanation unavailable" in hybrid
