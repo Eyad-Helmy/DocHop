@@ -1,0 +1,8 @@
+[
+  {"id":"discount","repo":"fixture","symbol":"billing.apply_discount","question":"How does the current checkout discount change the price?","gold":[["billing.py","return price * 0.9"]]},
+  {"id":"impact","repo":"fixture","symbol":"billing.apply_discount","question":"Which caller uses this discount and what latency constraint applies to that caller?","gold":[["billing.py","return apply_discount(price)"],["adr.md","must finish within 200 ms"]],"caller":"billing.checkout","test":"test_billing.py::TestCheckout::test_discount"},
+  {"id":"missing-rationale","repo":"fixture","symbol":"billing.apply_discount","question":"Which ADR approved the choice of a ten percent discount?","gold":[],"expect_abstention":true},
+  {"id":"flash-storage","repo":"flask","symbol":"flask.helpers.flash","question":"Which session entry does flash write, and which helper removes that entry when loading messages?","gold":[["src/flask/helpers.py","session[\"_flashes\"] = flashes"],["src/flask/helpers.py","session.pop(\"_flashes\")"]]},
+  {"id":"flash-filter","repo":"flask","symbol":"flask.helpers.get_flashed_messages","question":"How are flashed messages restricted to the requested categories?","gold":[["src/flask/helpers.py","f[0] in category_filter"]]},
+  {"id":"dispatch","repo":"flask","symbol":"flask.app.Flask.dispatch_request","question":"How does Flask dispatch a matched endpoint to its view and pass the route arguments?","gold":[["src/flask/app.py","self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)"]]}
+]

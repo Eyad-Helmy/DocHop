@@ -100,7 +100,7 @@ def test_blast_radius_expands_frontier_exhaustively_beyond_three_hops():
     def responder(query, parameters):
         if "start_snapshot_id" in parameters:
             return [make_row("pkg.h0")]
-        if "CALLS|INHERITS|DEFINES" in query:
+        if "endNode(r) = src" in query:
             frontier = parameters["frontier_snapshot_ids"]
             return [row for src in frontier for row in chain.get(src, [])]
         return []
@@ -126,7 +126,7 @@ def test_blast_radius_respects_explicit_hop_and_node_limits():
     def responder(query, parameters):
         if "start_snapshot_id" in parameters:
             return [make_row("pkg.h0")]
-        if "CALLS|INHERITS|DEFINES" in query:
+        if "endNode(r) = src" in query:
             frontier = parameters["frontier_snapshot_ids"]
             if frontier == [_snapshot_node_id(graph, "pkg.h0")]:
                 return [make_row("pkg.h1"), make_row("pkg.h2")]

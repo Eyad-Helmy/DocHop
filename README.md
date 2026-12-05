@@ -1,5 +1,75 @@
 # CodeArchGuard (DocHop)
 
+### Ask a repository question
+
+`cag ask REPO [SYMBOL] "QUESTION"` accepts a fully qualified symbol or a unique short name.
+Use `--show-route` to print the chosen retrieval method and reason before execution.
+
+```powershell
+cag ask tests/fixtures/sample_repo "Callers of DiscountedItem" --show-route
+cag ask tests/fixtures/sample_repo "What does checkout call?"
+cag ask tests/fixtures/sample_repo "How does checkout work?"
+cag ask tests/fixtures/sample_repo "How does this repository calculate discounts?"
+cag ask tests/fixtures/sample_repo shop.models.DiscountedItem.total "How is the discount calculated?" --top-k 8
+```
+
+Caller, callee, impact and test queries use the graph and require no provider calls.
+Ask resolves Python names and module-level aliases from the current snapshot. If a name has
+several matches, use the qualified name from the clarification. Questions like “How does checkout
+work?” use graph-scoped vector and BM25 retrieval over implementation and downstream dependencies.
+Broad repository and ADR questions can search the repository without a selected symbol. Both
+ranked routes default to five excerpts and accept a positive `--top-k`.
+
+Install the project dependencies with `pip install -r requirements.txt`. For generated answers,
+set `GEMINI_API_KEY` in the environment or the working directory's `.env`. The default is
+`gemini/gemini-flash-latest`. To switch providers, set `CAG_LLM_MODEL=openrouter/<provider>/<model>`
+and supply `OPENROUTER_API_KEY`. Each generated claim must cite a supplied excerpt ID.
+The printed source locations let you check whether the excerpt supports the claim.
+
+To use a saved Neo4j graph, publish the analyzed checkout and point the query to the same server.
+Use the same credentials for both steps. The example assumes `NEO4J_PASSWORD` is set in PowerShell.
+
+```powershell
+cag analyze tests/fixtures/sample_repo --neo4j-uri bolt://localhost:7687 --user neo4j --password "$env:NEO4J_PASSWORD"
+cag ask tests/fixtures/sample_repo "Who calls make_item?" --neo4j-uri bolt://localhost:7687
+cag ask tests/fixtures/sample_repo "What is the blast radius of make_item?" --neo4j-uri bolt://localhost:7687
+```
+
+Set `CAG_NEO4J_URI`, `NEO4J_USER` and `NEO4J_PASSWORD` in the environment or the demo working directory's
+`.env` for the same behavior in CLI and browser. Caller and impact lookups run on the saved graph.
+Targeted explanations rank local excerpts inside the database-computed scope. Global vector search
+uses no graph service. A missing or outdated snapshot produces an error with a republish instruction.
+Republish older snapshots once to use exact graph matching with `ask`.
+
+The CLI checks the retrieved text against its graph record, file and source span. Each claim
+must include an exact supporting quote from every cited excerpt. A repository change while
+the LLM is answering invalidates the response. These checks establish source provenance.
+Review the excerpt to judge whether it supports the interpretation.
+
+Impact and test answers include a pytest command when statically matched tests exist. Run it
+from the analyzed repository root. If you ask what breaks and why, the impact and test command
+appear before the generated explanation and remain available if generation fails. The local
+`cag impact` command also prints the test selection. The demo's **Ask repository** form uses
+the same answer service and displays expandable excerpts, the route and the snapshot.
+
+### Compare answer quality
+
+In the demo RAG tab, select a symbol, question and top-k, then click **Compare answers**.
+The two columns run global dense search and graph-scoped hybrid search on the same checkout
+with the same embedder, target, excerpt limit, generation model and citation checks.
+The comparison makes up to two model calls per click. The older hybrid retrieval preview
+remains available for inspecting chunk rankings.
+
+To run the six labeled cases on the fixture and the pinned Flask submodule from the project root:
+
+```powershell
+git submodule update --init tests/fixtures/flask
+.\venv\Scripts\python.exe -m evaluation.run --output "$env:TEMP/dochop-quality.json"
+```
+
+Add `--retrieval-only` to score retrieval with BGE without invoking the LLM.
+See [the evaluation protocol](evaluation/README.md) for scoring and interpretation.
+
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![Architecture](https://img.shields.io/badge/architecture-GraphRAG-success.svg)](#architecture)
 [![Embeddings](https://img.shields.io/badge/embeddings-BGE--small--en--v1.5%20(Local)-brightgreen.svg)](#local-embeddings--caching)

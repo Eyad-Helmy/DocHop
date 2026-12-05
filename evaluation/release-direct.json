@@ -1,0 +1,464 @@
+{
+  "arm": "direct",
+  "file_selection": "Use the full small fixture. For Flask questions about flash or flashed messages, use the full flask.helpers module. For questions about dispatch, views or OPTIONS, use the full flask.app module. Total source cap: 80,000 characters; fail on overflow.",
+  "max_output_tokens": 512,
+  "cases": [
+    {
+      "case": "sample-who-calls-discounted-item",
+      "repository": "sample",
+      "question": "Who calls DiscountedItem?",
+      "files": [
+        "shop/__init__.py",
+        "shop/billing.py",
+        "shop/models.py"
+      ],
+      "source_chars": 606,
+      "model": "google/gemma-4-26b-a4b-it",
+      "provider_call_count": 1,
+      "retries_configured": 0,
+      "usage": {
+        "input_tokens": 383,
+        "output_tokens": 44,
+        "cached_input_tokens": 0,
+        "billed_tokens": null,
+        "billed_input_tokens": null,
+        "billed_output_tokens": null,
+        "reported_cost": 3.57525e-05
+      },
+      "status": "response",
+      "answer": "{\"claims\":[{\"text\":\"make_item calls DiscountedItem\",\"evidence_ids\":[\"E2\"],\"quotes\":{\"E2\":\"def make_item(p):\\n    return DiscountedItem(p)\"}}]}",
+      "finish_reason": "stop",
+      "reported_model": "google/gemma-4-26b-a4b-it",
+      "request_id": "gen-1796423659-wbxUvKNNf5wAzWTyCpx9",
+      "elapsed_ms": 723.94
+    },
+    {
+      "case": "sample-callers-of-discounted-item",
+      "repository": "sample",
+      "question": "Callers of DiscountedItem",
+      "files": [
+        "shop/__init__.py",
+        "shop/billing.py",
+        "shop/models.py"
+      ],
+      "source_chars": 606,
+      "model": "google/gemma-4-26b-a4b-it",
+      "provider_call_count": 1,
+      "retries_configured": 0,
+      "usage": {
+        "input_tokens": 384,
+        "output_tokens": 35,
+        "cached_input_tokens": 0,
+        "billed_tokens": null,
+        "billed_input_tokens": null,
+        "billed_output_tokens": null,
+        "reported_cost": 3.3795e-05
+      },
+      "status": "response",
+      "answer": "{\"claims\":[{\"text\":\"make_item calls DiscountedItem\",\"evidence_ids\":[\"E2\"],\"quotes\":{\"E2\":\"return DiscountedItem(p)\"}}]}",
+      "finish_reason": "stop",
+      "reported_model": "google/gemma-4-26b-a4b-it",
+      "request_id": "gen-1796423660-0XIOMpswLASUXNCz23Yq",
+      "elapsed_ms": 536.42
+    },
+    {
+      "case": "sample-how-checkout-works",
+      "repository": "sample",
+      "question": "How does checkout work?",
+      "files": [
+        "shop/__init__.py",
+        "shop/billing.py",
+        "shop/models.py"
+      ],
+      "source_chars": 606,
+      "model": "google/gemma-4-26b-a4b-it",
+      "provider_call_count": 1,
+      "retries_configured": 0,
+      "usage": {
+        "input_tokens": 382,
+        "output_tokens": 72,
+        "cached_input_tokens": 0,
+        "billed_tokens": null,
+        "billed_input_tokens": null,
+        "billed_output_tokens": null,
+        "reported_cost": 5.382e-05
+      },
+      "status": "response",
+      "answer": "{\"claims\": [{\"text\": \"The checkout function creates an item using make_item(p) and returns the result of helper(item).\", \"evidence_ids\": [\"E2\"], \"quotes\": {\"E2\": \"def checkout(p):\\n    item = make_item(p)\\n    return helper(item)\"}}]}",
+      "finish_reason": "stop",
+      "reported_model": "google/gemma-4-26b-a4b-it",
+      "request_id": "gen-1796423660-Bbu6idXATzahuaPdKP01",
+      "elapsed_ms": 468.1
+    },
+    {
+      "case": "sample-discount-change",
+      "repository": "sample",
+      "question": "What breaks if I change the discount?",
+      "files": [
+        "shop/__init__.py",
+        "shop/billing.py",
+        "shop/models.py"
+      ],
+      "source_chars": 606,
+      "model": "google/gemma-4-26b-a4b-it",
+      "provider_call_count": 1,
+      "retries_configured": 0,
+      "usage": {
+        "input_tokens": 404,
+        "output_tokens": 6,
+        "cached_input_tokens": 4,
+        "billed_tokens": null,
+        "billed_input_tokens": null,
+        "billed_output_tokens": null,
+        "reported_cost": 8.472e-05
+      },
+      "status": "response",
+      "answer": "{\"claims\": []}",
+      "finish_reason": "stop",
+      "reported_model": "google/gemma-4-26b-a4b-it",
+      "request_id": "gen-1796423661-A4QfWXl7gjNd1o1z6d61",
+      "elapsed_ms": 1111.16
+    },
+    {
+      "case": "discount",
+      "repository": "fixture",
+      "question": "How does the current checkout discount change the price?",
+      "files": [
+        "adr.md",
+        "billing.py",
+        "test_billing.py"
+      ],
+      "source_chars": 477,
+      "model": "google/gemma-4-26b-a4b-it",
+      "provider_call_count": 1,
+      "retries_configured": 0,
+      "usage": {
+        "input_tokens": 357,
+        "output_tokens": 56,
+        "cached_input_tokens": 0,
+        "billed_tokens": null,
+        "billed_input_tokens": null,
+        "billed_output_tokens": null,
+        "reported_cost": 4.725e-05
+      },
+      "status": "response",
+      "answer": "{\"claims\": [{\"text\": \"The current checkout discount multiplies the price by 0.9\", \"evidence_ids\": [\"E2\"], \"quotes\": {\"E2\": \"def apply_discount(price):\\n    return price * 0.9\"}}]}",
+      "finish_reason": "stop",
+      "reported_model": "google/gemma-4-26b-a4b-it",
+      "request_id": "gen-1796423662-uhr6dMClX77JRB4sOF7x",
+      "elapsed_ms": 396.2
+    },
+    {
+      "case": "impact",
+      "repository": "fixture",
+      "question": "Which caller uses this discount and what latency constraint applies to that caller?",
+      "files": [
+        "adr.md",
+        "billing.py",
+        "test_billing.py"
+      ],
+      "source_chars": 477,
+      "model": "google/gemma-4-26b-a4b-it",
+      "provider_call_count": 1,
+      "retries_configured": 0,
+      "usage": {
+        "input_tokens": 361,
+        "output_tokens": 98,
+        "cached_input_tokens": 0,
+        "billed_tokens": null,
+        "billed_input_tokens": null,
+        "billed_output_tokens": null,
+        "reported_cost": 5.895e-05
+      },
+      "status": "response",
+      "answer": "{\"claims\": [{\"text\": \"billing.checkout uses the discount and must finish within 200 ms.\", \"evidence_ids\": [\"E1\", \"E2\", \"E3\"], \"quotes\": {\"E1\": \"billing.checkout must finish within 200 ms.\", \"E2\": \"def checkout(price):\\n    return apply_discount(price)\", \"E3\": \"assert checkout(100) == 90\"}}]}",
+      "finish_reason": "stop",
+      "reported_model": "google/gemma-4-26b-a4b-it",
+      "request_id": "gen-1796423662-jMFgrCkn5rfTOH4QgMtx",
+      "elapsed_ms": 572.14
+    },
+    {
+      "case": "missing-rationale",
+      "repository": "fixture",
+      "question": "Which ADR approved the choice of a ten percent discount?",
+      "files": [
+        "adr.md",
+        "billing.py",
+        "test_billing.py"
+      ],
+      "source_chars": 477,
+      "model": "google/gemma-4-26b-a4b-it",
+      "provider_call_count": 1,
+      "retries_configured": 0,
+      "usage": {
+        "input_tokens": 357,
+        "output_tokens": 5,
+        "cached_input_tokens": 96,
+        "billed_tokens": null,
+        "billed_input_tokens": null,
+        "billed_output_tokens": null,
+        "reported_cost": 3.24e-05
+      },
+      "status": "response",
+      "answer": "{\"claims\":[]}",
+      "finish_reason": "stop",
+      "reported_model": "google/gemma-4-26b-a4b-it",
+      "request_id": "gen-1796423663-wHy0Fw8BNlScanye3T95",
+      "elapsed_ms": 370.34
+    },
+    {
+      "case": "flash-storage",
+      "repository": "flask",
+      "question": "Which session entry does flash write, and which helper removes that entry when loading messages?",
+      "files": [
+        "src/flask/helpers.py"
+      ],
+      "source_chars": 24511,
+      "model": "google/gemma-4-26b-a4b-it",
+      "provider_call_count": 1,
+      "retries_configured": 0,
+      "usage": {
+        "input_tokens": 7333,
+        "output_tokens": 128,
+        "cached_input_tokens": 4,
+        "billed_tokens": null,
+        "billed_input_tokens": null,
+        "billed_output_tokens": null,
+        "reported_cost": 0.000748192
+      },
+      "status": "response",
+      "answer": "{\"claims\":[{\"text\":\"The flash function writes to the '_flashes' session entry, and get_flashed_messages removes that entry when loading messages.\",\"evidence_ids\":[\"E1\"],\"quotes\":{\"E1\":\"flashes = session.get(\\\"_flashes\\\", [])\\n    flashes.append((category, message))\\n    session[\\\"_flashes\\\"] = flashes\",\"evidence_ids\":[\"E1\"],\"quotes\":{\"E1\":\"flashes = session.pop(\\\"_flashes\\\") if \\\"_flashes\\\" in session else []\"}},\"evidence_ids\":[\"E1\"]}],\"claims\":[]}",
+      "finish_reason": "stop",
+      "reported_model": "google/gemma-4-26b-a4b-it",
+      "request_id": "gen-1796423663-hPz4q7ovvHCGdpftM1V9",
+      "elapsed_ms": 2379.23
+    },
+    {
+      "case": "flash-filter",
+      "repository": "flask",
+      "question": "How are flashed messages restricted to the requested categories?",
+      "files": [
+        "src/flask/helpers.py"
+      ],
+      "source_chars": 24511,
+      "model": "google/gemma-4-26b-a4b-it",
+      "provider_call_count": 1,
+      "retries_configured": 0,
+      "usage": {
+        "input_tokens": 7306,
+        "output_tokens": 70,
+        "cached_input_tokens": 0,
+        "billed_tokens": null,
+        "billed_input_tokens": null,
+        "billed_output_tokens": null,
+        "reported_cost": 0.0007516
+      },
+      "status": "response",
+      "answer": "{\"claims\":[{\"text\":\"Flashed messages can be filtered to one or more categories using the `category_filter` argument in `get_flashed_messages`.\",\"evidence_ids\":[\"E1\"],\"quotes\":{\"E1\":\"Filter the flashed messages to one or more categories by providing those categories in `category_filter`.\"}}]}",
+      "finish_reason": "stop",
+      "reported_model": "google/gemma-4-26b-a4b-it",
+      "request_id": "gen-1796423665-KDOLV2D3OOUkR0MDr2Mr",
+      "elapsed_ms": 1000.41
+    },
+    {
+      "case": "dispatch",
+      "repository": "flask",
+      "question": "How does Flask dispatch a matched endpoint to its view and pass the route arguments?",
+      "files": [
+        "src/flask/app.py"
+      ],
+      "source_chars": 67780,
+      "model": "google/gemma-4-26b-a4b-it",
+      "provider_call_count": 1,
+      "retries_configured": 0,
+      "usage": {
+        "input_tokens": 18185,
+        "output_tokens": 127,
+        "cached_input_tokens": 4,
+        "billed_tokens": null,
+        "billed_input_tokens": null,
+        "billed_output_tokens": null,
+        "reported_cost": 0.001789637
+      },
+      "status": "response",
+      "answer": "{\"claims\":[{\"text\":\"Flask dispatches a request by matching the URL and calling the handler for the endpoint, passing route arguments via `view_args`.\",\"evidence_ids\":[\"E1\"],\"quotes\":{\"E1\":\"Matches the URL and returns the\\n        return value of the view or error handler. ... otherwise dispatch to the handler for that endpoint\\n        view_args: dict[str, t.Any] = req.view_args  # type: ignore[assignment]\\n        return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)\"}}]}",
+      "finish_reason": "stop",
+      "reported_model": "google/gemma-4-26b-a4b-it",
+      "request_id": "gen-1796423666-YNCnKEQFPtPYaHF0hDSQ",
+      "elapsed_ms": 3096.07
+    },
+    {
+      "case": "holdout-discounted-item-instantiation",
+      "repository": "sample",
+      "question": "Where do we instantiate shop.models.DiscountedItem?",
+      "files": [
+        "shop/__init__.py",
+        "shop/billing.py",
+        "shop/models.py"
+      ],
+      "source_chars": 606,
+      "model": "google/gemma-4-26b-a4b-it",
+      "provider_call_count": 1,
+      "retries_configured": 0,
+      "usage": {
+        "input_tokens": 389,
+        "output_tokens": 65,
+        "cached_input_tokens": 0,
+        "billed_tokens": null,
+        "billed_input_tokens": null,
+        "billed_output_tokens": null,
+        "reported_cost": 5.256e-05
+      },
+      "status": "response",
+      "answer": "{\"claims\": [{\"text\": \"shop.models.DiscountedItem is instantiated in the make_item function in shop/billing.py\", \"evidence_ids\": [\"E2\"], \"quotes\": {\"E2\": \"def make_item(p):\\n    return DiscountedItem(p)\"}}]}",
+      "finish_reason": "stop",
+      "reported_model": "google/gemma-4-26b-a4b-it",
+      "request_id": "gen-1796423669-yY0m1Oh5pExj66adzQfO",
+      "elapsed_ms": 425.96
+    },
+    {
+      "case": "holdout-checkout-return-value",
+      "repository": "sample",
+      "question": "What does checkout hand back, and what code creates it?",
+      "files": [
+        "shop/__init__.py",
+        "shop/billing.py",
+        "shop/models.py"
+      ],
+      "source_chars": 606,
+      "model": "google/gemma-4-26b-a4b-it",
+      "provider_call_count": 1,
+      "retries_configured": 0,
+      "usage": {
+        "input_tokens": 389,
+        "output_tokens": 71,
+        "cached_input_tokens": 0,
+        "billed_tokens": null,
+        "billed_input_tokens": null,
+        "billed_output_tokens": null,
+        "reported_cost": 7.897e-05
+      },
+      "status": "response",
+      "answer": "{\"claims\": [{\"text\": \"The checkout function returns the result of helper(item), where item is a DiscountedItem created from p.\", \"evidence_ids\": [\"E2\"], \"quotes\": {\"E2\": \"def checkout(p):\\n    item = make_item(p)\\n    return helper(item)\"}}]}",
+      "finish_reason": "stop",
+      "reported_model": "google/gemma-4-26b-a4b-it",
+      "request_id": "gen-1796423670-9SEaFjVDYVQptXr9RmU3",
+      "elapsed_ms": 1201.71
+    },
+    {
+      "case": "holdout-discount-selector-and-budget",
+      "repository": "fixture",
+      "question": "I'm editing apply_discount. Which checkout test should I run, and what timing limit does the checkout ADR set?",
+      "files": [
+        "adr.md",
+        "billing.py",
+        "test_billing.py"
+      ],
+      "source_chars": 477,
+      "model": "google/gemma-4-26b-a4b-it",
+      "provider_call_count": 1,
+      "retries_configured": 0,
+      "usage": {
+        "input_tokens": 372,
+        "output_tokens": 93,
+        "cached_input_tokens": 0,
+        "billed_tokens": null,
+        "billed_input_tokens": null,
+        "billed_output_tokens": null,
+        "reported_cost": 5.859e-05
+      },
+      "status": "response",
+      "answer": "{\"claims\": [{\"text\": \"You should run the test_discount checkout test, and the checkout ADR sets a timing limit of 200 ms.\", \"evidence_ids\": [\"E1\", \"E3\"], \"quotes\": {\"E1\": \"billing.checkout must finish within 200 ms.\", \"E3\": \"def test_discount(self):\\n        assert checkout(100) == 90\"}}]}",
+      "finish_reason": "stop",
+      "reported_model": "google/gemma-4-26b-a4b-it",
+      "request_id": "gen-1796423671-Fd1yrbQKm6FwgYkXEbxY",
+      "elapsed_ms": 509.76
+    },
+    {
+      "case": "holdout-discount-rationale",
+      "repository": "fixture",
+      "question": "Can you point me to the decision record that explains why we gave customers ten percent off?",
+      "files": [
+        "adr.md",
+        "billing.py",
+        "test_billing.py"
+      ],
+      "source_chars": 477,
+      "model": "google/gemma-4-26b-a4b-it",
+      "provider_call_count": 1,
+      "retries_configured": 0,
+      "usage": {
+        "input_tokens": 365,
+        "output_tokens": 6,
+        "cached_input_tokens": 0,
+        "billed_tokens": null,
+        "billed_input_tokens": null,
+        "billed_output_tokens": null,
+        "reported_cost": 3.447e-05
+      },
+      "status": "response",
+      "answer": "{\"claims\": []}",
+      "finish_reason": "stop",
+      "reported_model": "google/gemma-4-26b-a4b-it",
+      "request_id": "gen-1796423672-d6Qj9f7lX5PgOlnvTmba",
+      "elapsed_ms": 319.42
+    },
+    {
+      "case": "holdout-flash-text-only",
+      "repository": "flask",
+      "question": "What do I get from get_flashed_messages if I leave both options at their defaults?",
+      "files": [
+        "src/flask/helpers.py"
+      ],
+      "source_chars": 24511,
+      "model": "google/gemma-4-26b-a4b-it",
+      "provider_call_count": 1,
+      "retries_configured": 0,
+      "usage": {
+        "input_tokens": 7317,
+        "output_tokens": 126,
+        "cached_input_tokens": 0,
+        "billed_tokens": null,
+        "billed_input_tokens": null,
+        "billed_output_tokens": null,
+        "reported_cost": 0.00069255
+      },
+      "status": "response",
+      "answer": "{\"claims\": [{\"text\": \"By default, get_flashed_messages returns just the messages.\", \"evidence_ids\": [\"E1\"], \"quotes\": {\"E1\": \"By default just the messages are returned\"}}, {\"text\": \"The default values for get_flashed_messages are with_categories=False and category_filter=()\", \"evidence_ids\": [\"E1\"], \"quotes\": {\"E1\": \"get_flashed_messages(\\n    with_categories: bool = False, category_filter: t.Iterable[str] = ()\\n)\"}}]}",
+      "finish_reason": "stop",
+      "reported_model": "google/gemma-4-26b-a4b-it",
+      "request_id": "gen-1796423672-P8EbLczR04HWweRvjQlR",
+      "elapsed_ms": 766.06
+    },
+    {
+      "case": "holdout-automatic-options",
+      "repository": "flask",
+      "question": "When does Flask answer OPTIONS directly instead of calling my view?",
+      "files": [
+        "src/flask/app.py"
+      ],
+      "source_chars": 67780,
+      "model": "google/gemma-4-26b-a4b-it",
+      "provider_call_count": 1,
+      "retries_configured": 0,
+      "usage": {
+        "input_tokens": 18162,
+        "output_tokens": 121,
+        "cached_input_tokens": 0,
+        "billed_tokens": null,
+        "billed_input_tokens": null,
+        "billed_output_tokens": null,
+        "reported_cost": 0.00166725
+      },
+      "status": "response",
+      "answer": "{\"claims\": [{\"text\": \"Flask answers OPTIONS directly instead of calling the view if the URL rule provides automatic options and the request method is OPTIONS.\", \"evidence_ids\": [\"E1\"], \"quotes\": {\"E1\": \"# if we provide automatic options for this URL and the\\n        # request came with the OPTIONS method, reply automatically\\n        if (\\n            getattr(rule, \\\"provide_automatic_options\\\", False)\\n            and req.method == \\\"OPTIONS\\\"\\n        ):\\n            return self.make_default_options_response(ctx)\"}}]}",
+      "finish_reason": "stop",
+      "reported_model": "google/gemma-4-26b-a4b-it",
+      "request_id": "gen-1796423673-H2HfgskwbuqRjYp8lEbs",
+      "elapsed_ms": 1043.22
+    }
+  ],
+  "model": "openrouter/google/gemma-4-26b-a4b-it",
+  "baseline_count": 10,
+  "held_out_count": 6
+}

@@ -1,0 +1,386 @@
+{
+  "schema_version": 1,
+  "arm": "ask_repository",
+  "provider_mode": "no_credentials",
+  "top_k": null,
+  "runtime": {
+    "python": "3.14.0",
+    "platform": "Windows"
+  },
+  "repositories": {
+    "sample": {
+      "snapshot": "979094854d3c26fa4e6bc7d510ecbbeaa7f78eea93053f60e7f06611b927c53c",
+      "revision": "c5caf1d11035ef42ff4c67e44afeadc9602759aa",
+      "chunks": 11,
+      "error": null,
+      "cold_index_ms": 117.4
+    },
+    "fixture": {
+      "snapshot": "5419b665ac344aca1e4a2004d2b75f383b6395ceb08b03a3c9bb2a1c452f149b",
+      "revision": "c5caf1d11035ef42ff4c67e44afeadc9602759aa",
+      "chunks": 9,
+      "error": null,
+      "cold_index_ms": 94.34
+    },
+    "flask": {
+      "snapshot": "156f6e26374c9d21ec24f2cf9312e4da97ac13c1885f4288f4a34edb02b8d61b",
+      "revision": "49943b5a94413a530761350f04e896f76e8d620e",
+      "chunks": 1906,
+      "error": null,
+      "cold_index_ms": 20396.87
+    }
+  },
+  "cases": [
+    {
+      "case": "sample-who-calls-discounted-item",
+      "repository": "sample",
+      "question": "Who calls DiscountedItem?",
+      "selected_symbol": null,
+      "route": "graph",
+      "route_reason": "Direct callers are recorded as incoming CALLS edges.",
+      "resolved_symbol": "shop.models.DiscountedItem",
+      "snapshot": "979094854d3c26fa4e6bc7d510ecbbeaa7f78eea93053f60e7f06611b927c53c",
+      "revision": "c5caf1d11035ef42ff4c67e44afeadc9602759aa",
+      "status": "no_callers",
+      "answer": "No direct callers of shop.models.DiscountedItem were found by static analysis.",
+      "error": null,
+      "evidence": [],
+      "elapsed_ms": 125.56,
+      "timings_ms": {
+        "preparation": 119.93,
+        "graph_lookup": 0.01
+      },
+      "warm_retrieval_ms": null,
+      "embedding_model": null,
+      "provider_call_count": 0,
+      "provider_calls": [],
+      "expected": {
+        "symbol": "shop.models.DiscountedItem",
+        "answer": "shop.billing.make_item constructs DiscountedItem at shop/billing.py:5.",
+        "spans": [
+          [
+            "shop/billing.py",
+            4,
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "case": "sample-callers-of-discounted-item",
+      "repository": "sample",
+      "question": "Callers of DiscountedItem",
+      "selected_symbol": null,
+      "route": "vector",
+      "route_reason": "A repository-wide question searches all indexed excerpts.",
+      "resolved_symbol": null,
+      "snapshot": null,
+      "revision": null,
+      "status": "error",
+      "answer": null,
+      "error": {
+        "type": "ValueError",
+        "message": "Set GEMINI_API_KEY in your environment to use gemini/gemini-flash-latest."
+      },
+      "evidence": [],
+      "elapsed_ms": 0.92,
+      "timings_ms": {},
+      "warm_retrieval_ms": null,
+      "embedding_model": null,
+      "provider_call_count": 0,
+      "provider_calls": [],
+      "expected": {
+        "symbol": "shop.models.DiscountedItem",
+        "answer": "shop.billing.make_item constructs DiscountedItem at shop/billing.py:5.",
+        "spans": [
+          [
+            "shop/billing.py",
+            4,
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "case": "sample-how-checkout-works",
+      "repository": "sample",
+      "question": "How does checkout work?",
+      "selected_symbol": null,
+      "route": "vector",
+      "route_reason": "A repository-wide question searches all indexed excerpts.",
+      "resolved_symbol": null,
+      "snapshot": null,
+      "revision": null,
+      "status": "error",
+      "answer": null,
+      "error": {
+        "type": "ValueError",
+        "message": "Set GEMINI_API_KEY in your environment to use gemini/gemini-flash-latest."
+      },
+      "evidence": [],
+      "elapsed_ms": 0.68,
+      "timings_ms": {},
+      "warm_retrieval_ms": null,
+      "embedding_model": null,
+      "provider_call_count": 0,
+      "provider_calls": [],
+      "expected": {
+        "symbol": "shop.billing.checkout",
+        "answer": "checkout calls make_item to construct a DiscountedItem, then returns the same object through helper.",
+        "spans": [
+          [
+            "shop/billing.py",
+            4,
+            12
+          ]
+        ]
+      }
+    },
+    {
+      "case": "sample-discount-change",
+      "repository": "sample",
+      "question": "What breaks if I change the discount?",
+      "selected_symbol": null,
+      "route": "vector",
+      "route_reason": "A repository-wide question searches all indexed excerpts.",
+      "resolved_symbol": null,
+      "snapshot": null,
+      "revision": null,
+      "status": "error",
+      "answer": null,
+      "error": {
+        "type": "ValueError",
+        "message": "Set GEMINI_API_KEY in your environment to use gemini/gemini-flash-latest."
+      },
+      "evidence": [],
+      "elapsed_ms": 0.62,
+      "timings_ms": {},
+      "warm_retrieval_ms": null,
+      "embedding_model": null,
+      "provider_call_count": 0,
+      "provider_calls": [],
+      "expected": {
+        "symbol": "shop.models.DiscountedItem.total",
+        "answer": "Changing the multiplier changes the value returned by DiscountedItem.total. No code in the sample calls total, and checkout returns the item without calculating total.",
+        "spans": [
+          [
+            "shop/models.py",
+            5,
+            7
+          ],
+          [
+            "shop/billing.py",
+            4,
+            12
+          ]
+        ]
+      }
+    },
+    {
+      "case": "discount",
+      "repository": "fixture",
+      "question": "How does the current checkout discount change the price?",
+      "selected_symbol": null,
+      "route": "vector",
+      "route_reason": "A repository-wide question searches all indexed excerpts.",
+      "resolved_symbol": null,
+      "snapshot": null,
+      "revision": null,
+      "status": "error",
+      "answer": null,
+      "error": {
+        "type": "ValueError",
+        "message": "Set GEMINI_API_KEY in your environment to use gemini/gemini-flash-latest."
+      },
+      "evidence": [],
+      "elapsed_ms": 0.6,
+      "timings_ms": {},
+      "warm_retrieval_ms": null,
+      "embedding_model": null,
+      "provider_call_count": 0,
+      "provider_calls": [],
+      "expected": {
+        "symbol": "billing.apply_discount",
+        "gold": [
+          [
+            "billing.py",
+            "return price * 0.9"
+          ]
+        ]
+      }
+    },
+    {
+      "case": "impact",
+      "repository": "fixture",
+      "question": "Which caller uses this discount and what latency constraint applies to that caller?",
+      "selected_symbol": null,
+      "route": "vector",
+      "route_reason": "A repository-wide question searches all indexed excerpts.",
+      "resolved_symbol": null,
+      "snapshot": null,
+      "revision": null,
+      "status": "error",
+      "answer": null,
+      "error": {
+        "type": "ValueError",
+        "message": "Set GEMINI_API_KEY in your environment to use gemini/gemini-flash-latest."
+      },
+      "evidence": [],
+      "elapsed_ms": 0.57,
+      "timings_ms": {},
+      "warm_retrieval_ms": null,
+      "embedding_model": null,
+      "provider_call_count": 0,
+      "provider_calls": [],
+      "expected": {
+        "symbol": "billing.apply_discount",
+        "gold": [
+          [
+            "billing.py",
+            "return apply_discount(price)"
+          ],
+          [
+            "adr.md",
+            "must finish within 200 ms"
+          ]
+        ],
+        "caller": "billing.checkout",
+        "test": "test_billing.py::TestCheckout::test_discount"
+      }
+    },
+    {
+      "case": "missing-rationale",
+      "repository": "fixture",
+      "question": "Which ADR approved the choice of a ten percent discount?",
+      "selected_symbol": null,
+      "route": "vector",
+      "route_reason": "A repository-wide question searches all indexed excerpts.",
+      "resolved_symbol": null,
+      "snapshot": null,
+      "revision": null,
+      "status": "error",
+      "answer": null,
+      "error": {
+        "type": "ValueError",
+        "message": "Set GEMINI_API_KEY in your environment to use gemini/gemini-flash-latest."
+      },
+      "evidence": [],
+      "elapsed_ms": 0.56,
+      "timings_ms": {},
+      "warm_retrieval_ms": null,
+      "embedding_model": null,
+      "provider_call_count": 0,
+      "provider_calls": [],
+      "expected": {
+        "symbol": "billing.apply_discount",
+        "gold": [],
+        "expect_abstention": true
+      }
+    },
+    {
+      "case": "flash-storage",
+      "repository": "flask",
+      "question": "Which session entry does flash write, and which helper removes that entry when loading messages?",
+      "selected_symbol": null,
+      "route": "vector",
+      "route_reason": "A repository-wide question searches all indexed excerpts.",
+      "resolved_symbol": null,
+      "snapshot": null,
+      "revision": null,
+      "status": "error",
+      "answer": null,
+      "error": {
+        "type": "ValueError",
+        "message": "Set GEMINI_API_KEY in your environment to use gemini/gemini-flash-latest."
+      },
+      "evidence": [],
+      "elapsed_ms": 0.57,
+      "timings_ms": {},
+      "warm_retrieval_ms": null,
+      "embedding_model": null,
+      "provider_call_count": 0,
+      "provider_calls": [],
+      "expected": {
+        "symbol": "flask.helpers.flash",
+        "gold": [
+          [
+            "src/flask/helpers.py",
+            "session[\"_flashes\"] = flashes"
+          ],
+          [
+            "src/flask/helpers.py",
+            "session.pop(\"_flashes\")"
+          ]
+        ]
+      }
+    },
+    {
+      "case": "flash-filter",
+      "repository": "flask",
+      "question": "How are flashed messages restricted to the requested categories?",
+      "selected_symbol": null,
+      "route": "vector",
+      "route_reason": "A repository-wide question searches all indexed excerpts.",
+      "resolved_symbol": null,
+      "snapshot": null,
+      "revision": null,
+      "status": "error",
+      "answer": null,
+      "error": {
+        "type": "ValueError",
+        "message": "Set GEMINI_API_KEY in your environment to use gemini/gemini-flash-latest."
+      },
+      "evidence": [],
+      "elapsed_ms": 0.61,
+      "timings_ms": {},
+      "warm_retrieval_ms": null,
+      "embedding_model": null,
+      "provider_call_count": 0,
+      "provider_calls": [],
+      "expected": {
+        "symbol": "flask.helpers.get_flashed_messages",
+        "gold": [
+          [
+            "src/flask/helpers.py",
+            "f[0] in category_filter"
+          ]
+        ]
+      }
+    },
+    {
+      "case": "dispatch",
+      "repository": "flask",
+      "question": "How does Flask dispatch a matched endpoint to its view and pass the route arguments?",
+      "selected_symbol": null,
+      "route": "vector",
+      "route_reason": "A repository-wide question searches all indexed excerpts.",
+      "resolved_symbol": null,
+      "snapshot": null,
+      "revision": null,
+      "status": "error",
+      "answer": null,
+      "error": {
+        "type": "ValueError",
+        "message": "Set GEMINI_API_KEY in your environment to use gemini/gemini-flash-latest."
+      },
+      "evidence": [],
+      "elapsed_ms": 0.56,
+      "timings_ms": {},
+      "warm_retrieval_ms": null,
+      "embedding_model": null,
+      "provider_call_count": 0,
+      "provider_calls": [],
+      "expected": {
+        "symbol": "flask.app.Flask.dispatch_request",
+        "gold": [
+          [
+            "src/flask/app.py",
+            "self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)"
+          ]
+        ]
+      }
+    }
+  ],
+  "fresh_ask_import_process_ms": 91.83,
+  "suite": "baseline"
+}

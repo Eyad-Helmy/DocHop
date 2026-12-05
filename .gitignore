@@ -4,6 +4,7 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .venv/
+/venv/
 .pytest_cache/
 
 # IDE
@@ -17,6 +18,9 @@ __pycache__/
 
 # Generated vector storage
 storage/
+
+# Locally generated DocHop reports in the repo root
+/DocHop_*.pdf
 
 # OS
 .DS_Store

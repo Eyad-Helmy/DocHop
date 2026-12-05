@@ -1,0 +1,1907 @@
+{
+  "fresh_cli": {
+    "elapsed_ms": 683.88,
+    "stdout": "shop.billing.make_item (shop/billing.py:5) constructs shop.models.DiscountedItem.\n",
+    "stderr": "",
+    "exit_code": 0
+  },
+  "surfaces": [
+    {
+      "case": "sample-who-calls-discounted-item",
+      "route": "graph",
+      "cli": {
+        "stdout": "Route: graph. Direct callers come from recorded call and initializer sites.\nshop.billing.make_item (shop/billing.py:5) constructs shop.models.DiscountedItem.\n",
+        "stderr": "",
+        "exit_code": 0,
+        "elapsed_ms": 160.52
+      },
+      "browser": [
+        {
+          "body": {
+            "claims": [],
+            "snapshot": "8a7c43877424d11e91b2c2bb0658fc9f84717a09bcf65e998631397f7a60d9f7",
+            "commit": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+            "skipped_files": {},
+            "route": "graph",
+            "reason": "Direct callers come from recorded call and initializer sites.",
+            "operation": "callers",
+            "sources": [
+              {
+                "id": "G1",
+                "symbol": "shop.billing.make_item",
+                "file": "shop/billing.py",
+                "start": 5,
+                "end": 5,
+                "excerpt": "    return DiscountedItem(p)"
+              }
+            ],
+            "target": "shop.models.DiscountedItem",
+            "graph_backend": "local",
+            "dynamic_warning": false,
+            "status": "answered",
+            "answer": "shop.billing.make_item (shop/billing.py:5) constructs shop.models.DiscountedItem.",
+            "timings_ms": {
+              "preparation": 81.35,
+              "graph_lookup": 0.01
+            },
+            "elapsed_ms": 169
+          },
+          "http": {
+            "path": "/api/ask",
+            "status": 200,
+            "bytes": 729,
+            "start_ms": 1054.51,
+            "headers_ms": 1224.69,
+            "body_read_ms": 1224.84,
+            "end_ms": 1224.89,
+            "total_ms": 170.38
+          }
+        },
+        {
+          "body": {
+            "claims": [],
+            "snapshot": "8a7c43877424d11e91b2c2bb0658fc9f84717a09bcf65e998631397f7a60d9f7",
+            "commit": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+            "skipped_files": {},
+            "route": "graph",
+            "reason": "Direct callers come from recorded call and initializer sites.",
+            "operation": "callers",
+            "sources": [
+              {
+                "id": "G1",
+                "symbol": "shop.billing.make_item",
+                "file": "shop/billing.py",
+                "start": 5,
+                "end": 5,
+                "excerpt": "    return DiscountedItem(p)"
+              }
+            ],
+            "target": "shop.models.DiscountedItem",
+            "graph_backend": "local",
+            "dynamic_warning": false,
+            "status": "answered",
+            "answer": "shop.billing.make_item (shop/billing.py:5) constructs shop.models.DiscountedItem.",
+            "timings_ms": {
+              "preparation": 89.98,
+              "graph_lookup": 0.02
+            },
+            "elapsed_ms": 172
+          },
+          "http": {
+            "path": "/api/ask",
+            "status": 200,
+            "bytes": 729,
+            "start_ms": 1224.9,
+            "headers_ms": 1397.67,
+            "body_read_ms": 1397.81,
+            "end_ms": 1397.83,
+            "total_ms": 172.93
+          }
+        },
+        {
+          "body": {
+            "claims": [],
+            "snapshot": "8a7c43877424d11e91b2c2bb0658fc9f84717a09bcf65e998631397f7a60d9f7",
+            "commit": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+            "skipped_files": {},
+            "route": "graph",
+            "reason": "Direct callers come from recorded call and initializer sites.",
+            "operation": "callers",
+            "sources": [
+              {
+                "id": "G1",
+                "symbol": "shop.billing.make_item",
+                "file": "shop/billing.py",
+                "start": 5,
+                "end": 5,
+                "excerpt": "    return DiscountedItem(p)"
+              }
+            ],
+            "target": "shop.models.DiscountedItem",
+            "graph_backend": "local",
+            "dynamic_warning": false,
+            "status": "answered",
+            "answer": "shop.billing.make_item (shop/billing.py:5) constructs shop.models.DiscountedItem.",
+            "timings_ms": {
+              "preparation": 83.2,
+              "graph_lookup": 0.02
+            },
+            "elapsed_ms": 175
+          },
+          "http": {
+            "path": "/api/ask",
+            "status": 200,
+            "bytes": 728,
+            "start_ms": 1397.85,
+            "headers_ms": 1573.83,
+            "body_read_ms": 1573.98,
+            "end_ms": 1574.03,
+            "total_ms": 176.18
+          }
+        },
+        {
+          "body": {
+            "claims": [],
+            "snapshot": "8a7c43877424d11e91b2c2bb0658fc9f84717a09bcf65e998631397f7a60d9f7",
+            "commit": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+            "skipped_files": {},
+            "route": "graph",
+            "reason": "Direct callers come from recorded call and initializer sites.",
+            "operation": "callers",
+            "sources": [
+              {
+                "id": "G1",
+                "symbol": "shop.billing.make_item",
+                "file": "shop/billing.py",
+                "start": 5,
+                "end": 5,
+                "excerpt": "    return DiscountedItem(p)"
+              }
+            ],
+            "target": "shop.models.DiscountedItem",
+            "graph_backend": "local",
+            "dynamic_warning": false,
+            "status": "answered",
+            "answer": "shop.billing.make_item (shop/billing.py:5) constructs shop.models.DiscountedItem.",
+            "timings_ms": {
+              "preparation": 85.5,
+              "graph_lookup": 0.02
+            },
+            "elapsed_ms": 172
+          },
+          "http": {
+            "path": "/api/ask",
+            "status": 200,
+            "bytes": 728,
+            "start_ms": 1574.05,
+            "headers_ms": 1747.66,
+            "body_read_ms": 1747.8,
+            "end_ms": 1747.84,
+            "total_ms": 173.79
+          }
+        },
+        {
+          "body": {
+            "claims": [],
+            "snapshot": "8a7c43877424d11e91b2c2bb0658fc9f84717a09bcf65e998631397f7a60d9f7",
+            "commit": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+            "skipped_files": {},
+            "route": "graph",
+            "reason": "Direct callers come from recorded call and initializer sites.",
+            "operation": "callers",
+            "sources": [
+              {
+                "id": "G1",
+                "symbol": "shop.billing.make_item",
+                "file": "shop/billing.py",
+                "start": 5,
+                "end": 5,
+                "excerpt": "    return DiscountedItem(p)"
+              }
+            ],
+            "target": "shop.models.DiscountedItem",
+            "graph_backend": "local",
+            "dynamic_warning": false,
+            "status": "answered",
+            "answer": "shop.billing.make_item (shop/billing.py:5) constructs shop.models.DiscountedItem.",
+            "timings_ms": {
+              "preparation": 82.81,
+              "graph_lookup": 0.01
+            },
+            "elapsed_ms": 162
+          },
+          "http": {
+            "path": "/api/ask",
+            "status": 200,
+            "bytes": 729,
+            "start_ms": 1747.85,
+            "headers_ms": 1921.29,
+            "body_read_ms": 1921.38,
+            "end_ms": 1921.41,
+            "total_ms": 173.56
+          }
+        }
+      ]
+    },
+    {
+      "case": "sample-callers-of-discounted-item",
+      "route": "graph",
+      "cli": {
+        "stdout": "Route: graph. Direct callers come from recorded call and initializer sites.\nshop.billing.make_item (shop/billing.py:5) constructs shop.models.DiscountedItem.\n",
+        "stderr": "",
+        "exit_code": 0,
+        "elapsed_ms": 167.89
+      },
+      "browser": [
+        {
+          "body": {
+            "claims": [],
+            "snapshot": "8a7c43877424d11e91b2c2bb0658fc9f84717a09bcf65e998631397f7a60d9f7",
+            "commit": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+            "skipped_files": {},
+            "route": "graph",
+            "reason": "Direct callers come from recorded call and initializer sites.",
+            "operation": "callers",
+            "sources": [
+              {
+                "id": "G1",
+                "symbol": "shop.billing.make_item",
+                "file": "shop/billing.py",
+                "start": 5,
+                "end": 5,
+                "excerpt": "    return DiscountedItem(p)"
+              }
+            ],
+            "target": "shop.models.DiscountedItem",
+            "graph_backend": "local",
+            "dynamic_warning": false,
+            "status": "answered",
+            "answer": "shop.billing.make_item (shop/billing.py:5) constructs shop.models.DiscountedItem.",
+            "timings_ms": {
+              "preparation": 80.48,
+              "graph_lookup": 0.01
+            },
+            "elapsed_ms": 163
+          },
+          "http": {
+            "path": "/api/ask",
+            "status": 200,
+            "bytes": 729,
+            "start_ms": 2083.33,
+            "headers_ms": 2248.02,
+            "body_read_ms": 2248.15,
+            "end_ms": 2248.19,
+            "total_ms": 164.86
+          }
+        },
+        {
+          "body": {
+            "claims": [],
+            "snapshot": "8a7c43877424d11e91b2c2bb0658fc9f84717a09bcf65e998631397f7a60d9f7",
+            "commit": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+            "skipped_files": {},
+            "route": "graph",
+            "reason": "Direct callers come from recorded call and initializer sites.",
+            "operation": "callers",
+            "sources": [
+              {
+                "id": "G1",
+                "symbol": "shop.billing.make_item",
+                "file": "shop/billing.py",
+                "start": 5,
+                "end": 5,
+                "excerpt": "    return DiscountedItem(p)"
+              }
+            ],
+            "target": "shop.models.DiscountedItem",
+            "graph_backend": "local",
+            "dynamic_warning": false,
+            "status": "answered",
+            "answer": "shop.billing.make_item (shop/billing.py:5) constructs shop.models.DiscountedItem.",
+            "timings_ms": {
+              "preparation": 79.49,
+              "graph_lookup": 0.01
+            },
+            "elapsed_ms": 162
+          },
+          "http": {
+            "path": "/api/ask",
+            "status": 200,
+            "bytes": 729,
+            "start_ms": 2248.2,
+            "headers_ms": 2410.83,
+            "body_read_ms": 2410.97,
+            "end_ms": 2411.0,
+            "total_ms": 162.8
+          }
+        },
+        {
+          "body": {
+            "claims": [],
+            "snapshot": "8a7c43877424d11e91b2c2bb0658fc9f84717a09bcf65e998631397f7a60d9f7",
+            "commit": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+            "skipped_files": {},
+            "route": "graph",
+            "reason": "Direct callers come from recorded call and initializer sites.",
+            "operation": "callers",
+            "sources": [
+              {
+                "id": "G1",
+                "symbol": "shop.billing.make_item",
+                "file": "shop/billing.py",
+                "start": 5,
+                "end": 5,
+                "excerpt": "    return DiscountedItem(p)"
+              }
+            ],
+            "target": "shop.models.DiscountedItem",
+            "graph_backend": "local",
+            "dynamic_warning": false,
+            "status": "answered",
+            "answer": "shop.billing.make_item (shop/billing.py:5) constructs shop.models.DiscountedItem.",
+            "timings_ms": {
+              "preparation": 78.24,
+              "graph_lookup": 0.01
+            },
+            "elapsed_ms": 160
+          },
+          "http": {
+            "path": "/api/ask",
+            "status": 200,
+            "bytes": 729,
+            "start_ms": 2411.01,
+            "headers_ms": 2571.68,
+            "body_read_ms": 2571.85,
+            "end_ms": 2571.89,
+            "total_ms": 160.88
+          }
+        },
+        {
+          "body": {
+            "claims": [],
+            "snapshot": "8a7c43877424d11e91b2c2bb0658fc9f84717a09bcf65e998631397f7a60d9f7",
+            "commit": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+            "skipped_files": {},
+            "route": "graph",
+            "reason": "Direct callers come from recorded call and initializer sites.",
+            "operation": "callers",
+            "sources": [
+              {
+                "id": "G1",
+                "symbol": "shop.billing.make_item",
+                "file": "shop/billing.py",
+                "start": 5,
+                "end": 5,
+                "excerpt": "    return DiscountedItem(p)"
+              }
+            ],
+            "target": "shop.models.DiscountedItem",
+            "graph_backend": "local",
+            "dynamic_warning": false,
+            "status": "answered",
+            "answer": "shop.billing.make_item (shop/billing.py:5) constructs shop.models.DiscountedItem.",
+            "timings_ms": {
+              "preparation": 82.85,
+              "graph_lookup": 0.01
+            },
+            "elapsed_ms": 164
+          },
+          "http": {
+            "path": "/api/ask",
+            "status": 200,
+            "bytes": 729,
+            "start_ms": 2571.92,
+            "headers_ms": 2755.1,
+            "body_read_ms": 2755.24,
+            "end_ms": 2755.27,
+            "total_ms": 183.35
+          }
+        },
+        {
+          "body": {
+            "claims": [],
+            "snapshot": "8a7c43877424d11e91b2c2bb0658fc9f84717a09bcf65e998631397f7a60d9f7",
+            "commit": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+            "skipped_files": {},
+            "route": "graph",
+            "reason": "Direct callers come from recorded call and initializer sites.",
+            "operation": "callers",
+            "sources": [
+              {
+                "id": "G1",
+                "symbol": "shop.billing.make_item",
+                "file": "shop/billing.py",
+                "start": 5,
+                "end": 5,
+                "excerpt": "    return DiscountedItem(p)"
+              }
+            ],
+            "target": "shop.models.DiscountedItem",
+            "graph_backend": "local",
+            "dynamic_warning": false,
+            "status": "answered",
+            "answer": "shop.billing.make_item (shop/billing.py:5) constructs shop.models.DiscountedItem.",
+            "timings_ms": {
+              "preparation": 87.08,
+              "graph_lookup": 0.01
+            },
+            "elapsed_ms": 173
+          },
+          "http": {
+            "path": "/api/ask",
+            "status": 200,
+            "bytes": 729,
+            "start_ms": 2755.28,
+            "headers_ms": 2947.08,
+            "body_read_ms": 2947.37,
+            "end_ms": 2947.42,
+            "total_ms": 192.14
+          }
+        }
+      ]
+    },
+    {
+      "case": "sample-how-checkout-works",
+      "route": "hybrid",
+      "cli": {
+        "stdout": "Route: hybrid. Explanation uses the symbol and its downstream dependencies.\nInsufficient repository evidence.\n\nRetrieved sources:\n[E1] shop/billing.py:7-9\n[E2] shop/models.py:5-7\n[E3] shop/models.py:2-3\n[E4] shop/billing.py:11-12\n[E5] shop/billing.py:4-5\n",
+        "stderr": "",
+        "exit_code": 0,
+        "elapsed_ms": 1959.47
+      },
+      "browser": [
+        {
+          "body": {
+            "claims": [],
+            "snapshot": "8a7c43877424d11e91b2c2bb0658fc9f84717a09bcf65e998631397f7a60d9f7",
+            "commit": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+            "skipped_files": {},
+            "route": "hybrid",
+            "reason": "Explanation uses the symbol and its downstream dependencies.",
+            "operation": "explain",
+            "sources": [
+              {
+                "id": "E1",
+                "file": "shop/billing.py",
+                "start": 7,
+                "end": 9,
+                "excerpt": "def checkout(p):\n    item = make_item(p)\n    return helper(item)"
+              },
+              {
+                "id": "E2",
+                "file": "shop/models.py",
+                "start": 5,
+                "end": 7,
+                "excerpt": "class DiscountedItem(Item):"
+              },
+              {
+                "id": "E3",
+                "file": "shop/models.py",
+                "start": 2,
+                "end": 3,
+                "excerpt": "def __init__(self, price):\n        self.price = price"
+              },
+              {
+                "id": "E4",
+                "file": "shop/billing.py",
+                "start": 11,
+                "end": 12,
+                "excerpt": "def helper(item):\n    return item"
+              },
+              {
+                "id": "E5",
+                "file": "shop/billing.py",
+                "start": 4,
+                "end": 5,
+                "excerpt": "def make_item(p):\n    return DiscountedItem(p)"
+              }
+            ],
+            "target": "shop.billing.checkout",
+            "graph_backend": "local",
+            "dynamic_warning": false,
+            "test_selectors": [],
+            "status": "abstained",
+            "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] shop/billing.py:7-9\n[E2] shop/models.py:5-7\n[E3] shop/models.py:2-3\n[E4] shop/billing.py:11-12\n[E5] shop/billing.py:4-5",
+            "timings_ms": {
+              "preparation": 85.81,
+              "embedding_import": 11940.15,
+              "embedding_init": 398.63,
+              "retrieval": 375.55,
+              "provider_import": 793.88,
+              "provider_request": 1176.8,
+              "generation": 1971.62
+            },
+            "elapsed_ms": 14970
+          },
+          "http": {
+            "path": "/api/ask",
+            "status": 200,
+            "bytes": 1462,
+            "start_ms": 3115.38,
+            "headers_ms": 18087.11,
+            "body_read_ms": 18087.46,
+            "end_ms": 18087.51,
+            "total_ms": 14972.13
+          }
+        }
+      ]
+    },
+    {
+      "case": "sample-discount-change",
+      "route": null,
+      "cli": {
+        "stdout": "",
+        "stderr": "cag ask: Which repository symbol do you mean by \"discount\"? Enter its Python name.\n",
+        "exit_code": 1,
+        "elapsed_ms": 99.14
+      },
+      "browser": [
+        {
+          "body": {
+            "error": "Which repository symbol do you mean by \"discount\"? Enter its Python name."
+          },
+          "http": {
+            "path": "/api/ask",
+            "status": 400,
+            "bytes": 88,
+            "start_ms": 20047.06,
+            "headers_ms": 20138.91,
+            "body_read_ms": 20139.12,
+            "end_ms": 20139.15,
+            "total_ms": 92.09
+          }
+        }
+      ]
+    },
+    {
+      "case": "holdout-discounted-item-instantiation",
+      "route": "vector",
+      "cli": {
+        "stdout": "Route: vector. A repository-wide question searches all indexed excerpts.\nInsufficient repository evidence.\n\nRetrieved sources:\n[E1] shop/models.py:5-7\n[E2] shop/models.py:6-7\n[E3] shop/billing.py:4-5\n[E4] shop/models.py:2-3\n[E5] shop/models.py:1-3\n",
+        "stderr": "",
+        "exit_code": 0,
+        "elapsed_ms": 1063.85
+      },
+      "browser": [
+        {
+          "body": {
+            "claims": [],
+            "snapshot": "8a7c43877424d11e91b2c2bb0658fc9f84717a09bcf65e998631397f7a60d9f7",
+            "commit": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+            "skipped_files": {},
+            "route": "vector",
+            "reason": "A repository-wide question searches all indexed excerpts.",
+            "operation": null,
+            "sources": [
+              {
+                "id": "E1",
+                "file": "shop/models.py",
+                "start": 5,
+                "end": 7,
+                "excerpt": "class DiscountedItem(Item):"
+              },
+              {
+                "id": "E2",
+                "file": "shop/models.py",
+                "start": 6,
+                "end": 7,
+                "excerpt": "def total(self):\n        return self.price * 0.9"
+              },
+              {
+                "id": "E3",
+                "file": "shop/billing.py",
+                "start": 4,
+                "end": 5,
+                "excerpt": "def make_item(p):\n    return DiscountedItem(p)"
+              },
+              {
+                "id": "E4",
+                "file": "shop/models.py",
+                "start": 2,
+                "end": 3,
+                "excerpt": "def __init__(self, price):\n        self.price = price"
+              },
+              {
+                "id": "E5",
+                "file": "shop/models.py",
+                "start": 1,
+                "end": 3,
+                "excerpt": "class Item:"
+              }
+            ],
+            "target": null,
+            "graph_backend": null,
+            "status": "abstained",
+            "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] shop/models.py:5-7\n[E2] shop/models.py:6-7\n[E3] shop/billing.py:4-5\n[E4] shop/models.py:2-3\n[E5] shop/models.py:1-3",
+            "timings_ms": {
+              "preparation": 102.56,
+              "embedding_import": 0.0,
+              "embedding_init": 0.0,
+              "retrieval": 120.84,
+              "provider_import": 0.01,
+              "provider_request": 703.0,
+              "generation": 703.36
+            },
+            "elapsed_ms": 1098
+          },
+          "http": {
+            "path": "/api/ask",
+            "status": 200,
+            "bytes": 1324,
+            "start_ms": 20238.35,
+            "headers_ms": 21338.46,
+            "body_read_ms": 21338.88,
+            "end_ms": 21338.93,
+            "total_ms": 1100.58
+          }
+        }
+      ]
+    },
+    {
+      "case": "holdout-checkout-return-value",
+      "route": "vector",
+      "cli": {
+        "stdout": "Route: vector. A repository-wide question searches all indexed excerpts.\nInsufficient repository evidence.\n\nRetrieved sources:\n[E1] shop/billing.py:7-9\n[E2] shop/billing.py:4-5\n[E3] shop/billing.py:11-12\n[E4] shop/billing.py:21-22\n[E5] shop/billing.py:13-24\n",
+        "stderr": "",
+        "exit_code": 0,
+        "elapsed_ms": 1719.1
+      },
+      "browser": [
+        {
+          "body": {
+            "claims": [],
+            "snapshot": "8a7c43877424d11e91b2c2bb0658fc9f84717a09bcf65e998631397f7a60d9f7",
+            "commit": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+            "skipped_files": {},
+            "route": "vector",
+            "reason": "A repository-wide question searches all indexed excerpts.",
+            "operation": null,
+            "sources": [
+              {
+                "id": "E1",
+                "file": "shop/billing.py",
+                "start": 7,
+                "end": 9,
+                "excerpt": "def checkout(p):\n    item = make_item(p)\n    return helper(item)"
+              },
+              {
+                "id": "E2",
+                "file": "shop/billing.py",
+                "start": 4,
+                "end": 5,
+                "excerpt": "def make_item(p):\n    return DiscountedItem(p)"
+              },
+              {
+                "id": "E3",
+                "file": "shop/billing.py",
+                "start": 11,
+                "end": 12,
+                "excerpt": "def helper(item):\n    return item"
+              },
+              {
+                "id": "E4",
+                "file": "shop/billing.py",
+                "start": 21,
+                "end": 22,
+                "excerpt": "Returns:\n    Total price."
+              },
+              {
+                "id": "E5",
+                "file": "shop/billing.py",
+                "start": 13,
+                "end": 24,
+                "excerpt": "def calculate_total(price, quantity):\n    return price * quantity"
+              }
+            ],
+            "target": null,
+            "graph_backend": null,
+            "status": "abstained",
+            "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] shop/billing.py:7-9\n[E2] shop/billing.py:4-5\n[E3] shop/billing.py:11-12\n[E4] shop/billing.py:21-22\n[E5] shop/billing.py:13-24",
+            "timings_ms": {
+              "preparation": 87.6,
+              "embedding_import": 0.0,
+              "embedding_init": 0.0,
+              "retrieval": 21.72,
+              "provider_import": 0.01,
+              "provider_request": 828.43,
+              "generation": 828.8
+            },
+            "elapsed_ms": 1127
+          },
+          "http": {
+            "path": "/api/ask",
+            "status": 200,
+            "bytes": 1392,
+            "start_ms": 22402.84,
+            "headers_ms": 23531.47,
+            "body_read_ms": 23531.62,
+            "end_ms": 23531.66,
+            "total_ms": 1128.82
+          }
+        }
+      ]
+    },
+    {
+      "case": "discount",
+      "route": "vector",
+      "cli": {
+        "stdout": "Route: vector. A repository-wide question searches all indexed excerpts.\nInsufficient repository evidence.\n\nRetrieved sources:\n[E1] billing.py:1-2\n[E2] billing.py:5-6\n[E3] test_billing.py:5-6\n[E4] test_billing.py:9-10\n[E5] billing.py:10-10\n",
+        "stderr": "",
+        "exit_code": 0,
+        "elapsed_ms": 3158.28
+      },
+      "browser": [
+        {
+          "body": {
+            "claims": [],
+            "snapshot": "0ef2eb535de641abceb420489aca7caa9349ae06a88bb2863d7bfe0fcebb7cfb",
+            "commit": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+            "skipped_files": {},
+            "route": "vector",
+            "reason": "A repository-wide question searches all indexed excerpts.",
+            "operation": null,
+            "sources": [
+              {
+                "id": "E1",
+                "file": "billing.py",
+                "start": 1,
+                "end": 2,
+                "excerpt": "def apply_discount(price):\n    return price * 0.9"
+              },
+              {
+                "id": "E2",
+                "file": "billing.py",
+                "start": 5,
+                "end": 6,
+                "excerpt": "def checkout(price):\n    return apply_discount(price)"
+              },
+              {
+                "id": "E3",
+                "file": "test_billing.py",
+                "start": 5,
+                "end": 6,
+                "excerpt": "def test_discount(self):\n        assert checkout(100) == 90"
+              },
+              {
+                "id": "E4",
+                "file": "test_billing.py",
+                "start": 9,
+                "end": 10,
+                "excerpt": "def test_archive():\n    assert archive_price(2.567) == 2.57"
+              },
+              {
+                "id": "E5",
+                "file": "billing.py",
+                "start": 10,
+                "end": 10,
+                "excerpt": "Historical price calculation for archived orders."
+              }
+            ],
+            "target": null,
+            "graph_backend": null,
+            "status": "abstained",
+            "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] billing.py:1-2\n[E2] billing.py:5-6\n[E3] test_billing.py:5-6\n[E4] test_billing.py:9-10\n[E5] billing.py:10-10",
+            "timings_ms": {
+              "preparation": 79.92,
+              "embedding_import": 0.0,
+              "embedding_init": 0.0,
+              "retrieval": 183.87,
+              "provider_import": 0.01,
+              "provider_request": 791.84,
+              "generation": 792.17
+            },
+            "elapsed_ms": 1234
+          },
+          "http": {
+            "path": "/api/ask",
+            "status": 200,
+            "bytes": 1393,
+            "start_ms": 25432.94,
+            "headers_ms": 26668.59,
+            "body_read_ms": 26668.81,
+            "end_ms": 26668.87,
+            "total_ms": 1235.93
+          }
+        }
+      ]
+    },
+    {
+      "case": "impact",
+      "route": "vector",
+      "cli": {
+        "stdout": "Route: vector. A repository-wide question searches all indexed excerpts.\nInsufficient repository evidence.\n\nRetrieved sources:\n[E1] billing.py:1-2\n[E2] adr.md:1-1\n[E3] test_billing.py:5-6\n[E4] adr.md:3-3\n[E5] billing.py:5-6\n",
+        "stderr": "",
+        "exit_code": 0,
+        "elapsed_ms": 1089.53
+      },
+      "browser": [
+        {
+          "body": {
+            "claims": [],
+            "snapshot": "0ef2eb535de641abceb420489aca7caa9349ae06a88bb2863d7bfe0fcebb7cfb",
+            "commit": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+            "skipped_files": {},
+            "route": "vector",
+            "reason": "A repository-wide question searches all indexed excerpts.",
+            "operation": null,
+            "sources": [
+              {
+                "id": "E1",
+                "file": "billing.py",
+                "start": 1,
+                "end": 2,
+                "excerpt": "def apply_discount(price):\n    return price * 0.9"
+              },
+              {
+                "id": "E2",
+                "file": "adr.md",
+                "start": 1,
+                "end": 1,
+                "excerpt": "# Checkout latency"
+              },
+              {
+                "id": "E3",
+                "file": "test_billing.py",
+                "start": 5,
+                "end": 6,
+                "excerpt": "def test_discount(self):\n        assert checkout(100) == 90"
+              },
+              {
+                "id": "E4",
+                "file": "adr.md",
+                "start": 3,
+                "end": 3,
+                "excerpt": "billing.checkout must finish within 200 ms."
+              },
+              {
+                "id": "E5",
+                "file": "billing.py",
+                "start": 5,
+                "end": 6,
+                "excerpt": "def checkout(price):\n    return apply_discount(price)"
+              }
+            ],
+            "target": null,
+            "graph_backend": null,
+            "status": "abstained",
+            "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] billing.py:1-2\n[E2] adr.md:1-1\n[E3] test_billing.py:5-6\n[E4] adr.md:3-3\n[E5] billing.py:5-6",
+            "timings_ms": {
+              "preparation": 84.55,
+              "embedding_import": 0.0,
+              "embedding_init": 0.0,
+              "retrieval": 22.44,
+              "provider_import": 0.01,
+              "provider_request": 608.59,
+              "generation": 609.04
+            },
+            "elapsed_ms": 896
+          },
+          "http": {
+            "path": "/api/ask",
+            "status": 200,
+            "bytes": 1311,
+            "start_ms": 29827.22,
+            "headers_ms": 30725.66,
+            "body_read_ms": 30726.03,
+            "end_ms": 30726.08,
+            "total_ms": 898.86
+          }
+        }
+      ]
+    },
+    {
+      "case": "missing-rationale",
+      "route": "vector",
+      "cli": {
+        "stdout": "Route: vector. A repository-wide question searches all indexed excerpts.\nInsufficient repository evidence.\n\nRetrieved sources:\n[E1] billing.py:1-2\n[E2] test_billing.py:5-6\n[E3] billing.py:5-6\n[E4] adr.md:3-3\n[E5] test_billing.py:9-10\n",
+        "stderr": "",
+        "exit_code": 0,
+        "elapsed_ms": 714.73
+      },
+      "browser": [
+        {
+          "body": {
+            "claims": [],
+            "snapshot": "0ef2eb535de641abceb420489aca7caa9349ae06a88bb2863d7bfe0fcebb7cfb",
+            "commit": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+            "skipped_files": {},
+            "route": "vector",
+            "reason": "A repository-wide question searches all indexed excerpts.",
+            "operation": null,
+            "sources": [
+              {
+                "id": "E1",
+                "file": "billing.py",
+                "start": 1,
+                "end": 2,
+                "excerpt": "def apply_discount(price):\n    return price * 0.9"
+              },
+              {
+                "id": "E2",
+                "file": "test_billing.py",
+                "start": 5,
+                "end": 6,
+                "excerpt": "def test_discount(self):\n        assert checkout(100) == 90"
+              },
+              {
+                "id": "E3",
+                "file": "billing.py",
+                "start": 5,
+                "end": 6,
+                "excerpt": "def checkout(price):\n    return apply_discount(price)"
+              },
+              {
+                "id": "E4",
+                "file": "adr.md",
+                "start": 3,
+                "end": 3,
+                "excerpt": "billing.checkout must finish within 200 ms."
+              },
+              {
+                "id": "E5",
+                "file": "test_billing.py",
+                "start": 9,
+                "end": 10,
+                "excerpt": "def test_archive():\n    assert archive_price(2.567) == 2.57"
+              }
+            ],
+            "target": null,
+            "graph_backend": null,
+            "status": "abstained",
+            "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] billing.py:1-2\n[E2] test_billing.py:5-6\n[E3] billing.py:5-6\n[E4] adr.md:3-3\n[E5] test_billing.py:9-10",
+            "timings_ms": {
+              "preparation": 81.06,
+              "embedding_import": 0.0,
+              "embedding_init": 0.0,
+              "retrieval": 17.09,
+              "provider_import": 0.01,
+              "provider_request": 688.13,
+              "generation": 688.3
+            },
+            "elapsed_ms": 957
+          },
+          "http": {
+            "path": "/api/ask",
+            "status": 200,
+            "bytes": 1372,
+            "start_ms": 31815.67,
+            "headers_ms": 32774.75,
+            "body_read_ms": 32774.96,
+            "end_ms": 32775.0,
+            "total_ms": 959.33
+          }
+        }
+      ]
+    },
+    {
+      "case": "holdout-discount-selector-and-budget",
+      "route": "vector",
+      "cli": {
+        "stdout": "Route: vector. A repository-wide question searches all indexed excerpts.\nInsufficient repository evidence.\n\nRetrieved sources:\n[E1] adr.md:3-3\n[E2] test_billing.py:5-6\n[E3] billing.py:1-2\n[E4] adr.md:1-1\n[E5] billing.py:5-6\n",
+        "stderr": "",
+        "exit_code": 0,
+        "elapsed_ms": 1168.45
+      },
+      "browser": [
+        {
+          "body": {
+            "claims": [],
+            "snapshot": "0ef2eb535de641abceb420489aca7caa9349ae06a88bb2863d7bfe0fcebb7cfb",
+            "commit": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+            "skipped_files": {},
+            "route": "vector",
+            "reason": "A repository-wide question searches all indexed excerpts.",
+            "operation": null,
+            "sources": [
+              {
+                "id": "E1",
+                "file": "adr.md",
+                "start": 3,
+                "end": 3,
+                "excerpt": "billing.checkout must finish within 200 ms."
+              },
+              {
+                "id": "E2",
+                "file": "test_billing.py",
+                "start": 5,
+                "end": 6,
+                "excerpt": "def test_discount(self):\n        assert checkout(100) == 90"
+              },
+              {
+                "id": "E3",
+                "file": "billing.py",
+                "start": 1,
+                "end": 2,
+                "excerpt": "def apply_discount(price):\n    return price * 0.9"
+              },
+              {
+                "id": "E4",
+                "file": "adr.md",
+                "start": 1,
+                "end": 1,
+                "excerpt": "# Checkout latency"
+              },
+              {
+                "id": "E5",
+                "file": "billing.py",
+                "start": 5,
+                "end": 6,
+                "excerpt": "def checkout(price):\n    return apply_discount(price)"
+              }
+            ],
+            "target": null,
+            "graph_backend": null,
+            "status": "abstained",
+            "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] adr.md:3-3\n[E2] test_billing.py:5-6\n[E3] billing.py:1-2\n[E4] adr.md:1-1\n[E5] billing.py:5-6",
+            "timings_ms": {
+              "preparation": 81.13,
+              "embedding_import": 0.0,
+              "embedding_init": 0.0,
+              "retrieval": 19.72,
+              "provider_import": 0.01,
+              "provider_request": 1843.46,
+              "generation": 1843.76
+            },
+            "elapsed_ms": 2121
+          },
+          "http": {
+            "path": "/api/ask",
+            "status": 200,
+            "bytes": 1314,
+            "start_ms": 33489.8,
+            "headers_ms": 35612.65,
+            "body_read_ms": 35612.75,
+            "end_ms": 35612.79,
+            "total_ms": 2122.99
+          }
+        }
+      ]
+    },
+    {
+      "case": "holdout-discount-rationale",
+      "route": "vector",
+      "cli": {
+        "stdout": "Route: vector. A repository-wide question searches all indexed excerpts.\nInsufficient repository evidence.\n\nRetrieved sources:\n[E1] billing.py:1-2\n[E2] test_billing.py:5-6\n[E3] billing.py:5-6\n[E4] test_billing.py:9-10\n[E5] billing.py:10-10\n",
+        "stderr": "",
+        "exit_code": 0,
+        "elapsed_ms": 857.3
+      },
+      "browser": [
+        {
+          "body": {
+            "claims": [],
+            "snapshot": "0ef2eb535de641abceb420489aca7caa9349ae06a88bb2863d7bfe0fcebb7cfb",
+            "commit": "3aabd951cc2348da0a1737acd1b2d0ba55a500e0",
+            "skipped_files": {},
+            "route": "vector",
+            "reason": "A repository-wide question searches all indexed excerpts.",
+            "operation": null,
+            "sources": [
+              {
+                "id": "E1",
+                "file": "billing.py",
+                "start": 1,
+                "end": 2,
+                "excerpt": "def apply_discount(price):\n    return price * 0.9"
+              },
+              {
+                "id": "E2",
+                "file": "test_billing.py",
+                "start": 5,
+                "end": 6,
+                "excerpt": "def test_discount(self):\n        assert checkout(100) == 90"
+              },
+              {
+                "id": "E3",
+                "file": "billing.py",
+                "start": 5,
+                "end": 6,
+                "excerpt": "def checkout(price):\n    return apply_discount(price)"
+              },
+              {
+                "id": "E4",
+                "file": "test_billing.py",
+                "start": 9,
+                "end": 10,
+                "excerpt": "def test_archive():\n    assert archive_price(2.567) == 2.57"
+              },
+              {
+                "id": "E5",
+                "file": "billing.py",
+                "start": 10,
+                "end": 10,
+                "excerpt": "Historical price calculation for archived orders."
+              }
+            ],
+            "target": null,
+            "graph_backend": null,
+            "status": "abstained",
+            "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] billing.py:1-2\n[E2] test_billing.py:5-6\n[E3] billing.py:5-6\n[E4] test_billing.py:9-10\n[E5] billing.py:10-10",
+            "timings_ms": {
+              "preparation": 79.27,
+              "embedding_import": 0.0,
+              "embedding_init": 0.0,
+              "retrieval": 19.92,
+              "provider_import": 0.01,
+              "provider_request": 494.4,
+              "generation": 494.61
+            },
+            "elapsed_ms": 770
+          },
+          "http": {
+            "path": "/api/ask",
+            "status": 200,
+            "bytes": 1390,
+            "start_ms": 36781.29,
+            "headers_ms": 37552.72,
+            "body_read_ms": 37552.85,
+            "end_ms": 37552.88,
+            "total_ms": 771.59
+          }
+        }
+      ]
+    },
+    {
+      "case": "flash-storage",
+      "route": "vector",
+      "cli": {
+        "stdout": "Route: vector. A repository-wide question searches all indexed excerpts.\nInsufficient repository evidence.\n\nRetrieved sources:\n[E1] src/flask/helpers.py:326-357\n[E2] src/flask/helpers.py:327-329\n[E3] src/flask/helpers.py:360-399\n[E4] src/flask/helpers.py:363-367\n[E5] tests/test_signals.py:139-160\n",
+        "stderr": "",
+        "exit_code": 0,
+        "elapsed_ms": 2407.51
+      },
+      "browser": [
+        {
+          "body": {
+            "claims": [],
+            "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+            "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+            "skipped_files": {},
+            "route": "vector",
+            "reason": "A repository-wide question searches all indexed excerpts.",
+            "operation": null,
+            "sources": [
+              {
+                "id": "E1",
+                "file": "src/flask/helpers.py",
+                "start": 326,
+                "end": 357,
+                "excerpt": "def flash(message: str, category: str = \"message\") -> None:\n    # Original implementation:\n    #\n    #     session.setdefault('_flashes', []).append((category, message))\n    #\n    # This assumed that changes made to mutable structures in the session are\n    # always in sync with the session object, which is not true for session\n    # implementations that use external storage for keeping their keys/values.\n    flashes = session.get(\"_flashes\", [])\n    flashes.append((category, message))\n    session[\"_flashes\"] = flashes\n    app = current_app._get_current_object()\n    message_flashed.send(\n        app,\n        _async_wrapper=app.ensure_sync,\n        message=message,\n        category=category,\n    )"
+              },
+              {
+                "id": "E2",
+                "file": "src/flask/helpers.py",
+                "start": 327,
+                "end": 329,
+                "excerpt": "Flashes a message to the next request.  In order to remove the\nflashed message from the session and to display it to the user,\nthe template has to call :func:`get_flashed_messages`."
+              },
+              {
+                "id": "E3",
+                "file": "src/flask/helpers.py",
+                "start": 360,
+                "end": 399,
+                "excerpt": "def get_flashed_messages(\n    with_categories: bool = False, category_filter: t.Iterable[str] = ()\n) -> list[str] | list[tuple[str, str]]:\n    flashes = app_ctx._flashes\n    if flashes is None:\n        flashes = session.pop(\"_flashes\") if \"_flashes\" in session else []\n        app_ctx._flashes = flashes\n    if category_filter:\n        flashes = list(filter(lambda f: f[0] in category_filter, flashes))\n    if not with_categories:\n        return [x[1] for x in flashes]\n    return flashes"
+              },
+              {
+                "id": "E4",
+                "file": "src/flask/helpers.py",
+                "start": 363,
+                "end": 367,
+                "excerpt": "Pulls all flashed messages from the session and returns them.\nFurther calls in the same request to the function will return\nthe same messages.  By default just the messages are returned,\nbut when `with_categories` is set to ``True``, the return value will\nbe a list of tuples in the form ``(category, message)`` instead."
+              },
+              {
+                "id": "E5",
+                "file": "tests/test_signals.py",
+                "start": 139,
+                "end": 160,
+                "excerpt": "def test_flash_signal(app):\n    @app.route(\"/\")\n    def index():\n        flask.flash(\"This is a flash message\", category=\"notice\")\n        return flask.redirect(\"/other\")\n\n    recorded = []\n\n    def record(sender, message, category):\n        recorded.append((message, category))\n\n    flask.message_flashed.connect(record, app)\n    try:\n        client = app.test_client()\n        with client.session_transaction():\n            client.get(\"/\")\n            assert len(recorded) == 1\n            message, category = recorded[0]\n            assert message == \"This is a flash message\"\n            assert category == \"notice\"\n    finally:\n        flask.message_flashed.disconnect(record, app)"
+              }
+            ],
+            "target": null,
+            "graph_backend": null,
+            "status": "abstained",
+            "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] src/flask/helpers.py:326-357\n[E2] src/flask/helpers.py:327-329\n[E3] src/flask/helpers.py:360-399\n[E4] src/flask/helpers.py:363-367\n[E5] tests/test_signals.py:139-160",
+            "timings_ms": {
+              "preparation": 80.82,
+              "embedding_import": 0.0,
+              "embedding_init": 0.0,
+              "retrieval": 166812.13,
+              "provider_import": 0.63,
+              "provider_request": 1680.07,
+              "generation": 1684.28
+            },
+            "elapsed_ms": 168835
+          },
+          "http": {
+            "path": "/api/ask",
+            "status": 200,
+            "bytes": 3702,
+            "start_ms": 45767.89,
+            "headers_ms": 214633.9,
+            "body_read_ms": 214634.44,
+            "end_ms": 214634.54,
+            "total_ms": 168866.65
+          }
+        }
+      ]
+    },
+    {
+      "case": "flash-filter",
+      "route": "vector",
+      "cli": {
+        "stdout": "Route: vector. A repository-wide question searches all indexed excerpts.\nPartial answer. Some claims lacked verified support.\nOnly categories in the list provided to `category_filter` will be returned. [E2] [E4]\n\nRetrieved sources:\n[E1] src/flask/helpers.py:369-372\n[E2] src/flask/helpers.py:387-389\n[E3] src/flask/helpers.py:363-367\n[E4] src/flask/helpers.py:374-377\n[E5] src/flask/helpers.py:360-399\n",
+        "stderr": "",
+        "exit_code": 0,
+        "elapsed_ms": 2720.61
+      },
+      "browser": [
+        {
+          "body": {
+            "claims": [
+              {
+                "text": "The `category_filter` filters the messages down to only those matching the provided categories.",
+                "evidence_ids": [
+                  "E4"
+                ],
+                "quotes": {
+                  "E4": "`category_filter` filters the messages down to only those matching the\n  provided categories."
+                }
+              }
+            ],
+            "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+            "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+            "skipped_files": {},
+            "route": "vector",
+            "reason": "A repository-wide question searches all indexed excerpts.",
+            "operation": null,
+            "sources": [
+              {
+                "id": "E1",
+                "file": "src/flask/helpers.py",
+                "start": 369,
+                "end": 372,
+                "excerpt": "Filter the flashed messages to one or more categories by providing those\ncategories in `category_filter`.  This allows rendering categories in\nseparate html blocks.  The `with_categories` and `category_filter`\narguments are distinct:"
+              },
+              {
+                "id": "E2",
+                "file": "src/flask/helpers.py",
+                "start": 387,
+                "end": 389,
+                "excerpt": ":param with_categories: set to ``True`` to also receive categories.\n:param category_filter: filter of categories to limit return values.  Only\n                        categories in the list will be returned."
+              },
+              {
+                "id": "E3",
+                "file": "src/flask/helpers.py",
+                "start": 363,
+                "end": 367,
+                "excerpt": "Pulls all flashed messages from the session and returns them.\nFurther calls in the same request to the function will return\nthe same messages.  By default just the messages are returned,\nbut when `with_categories` is set to ``True``, the return value will\nbe a list of tuples in the form ``(category, message)`` instead."
+              },
+              {
+                "id": "E4",
+                "file": "src/flask/helpers.py",
+                "start": 374,
+                "end": 377,
+                "excerpt": "* `with_categories` controls whether categories are returned with message\n  text (``True`` gives a tuple, where ``False`` gives just the message text).\n* `category_filter` filters the messages down to only those matching the\n  provided categories."
+              },
+              {
+                "id": "E5",
+                "file": "src/flask/helpers.py",
+                "start": 360,
+                "end": 399,
+                "excerpt": "def get_flashed_messages(\n    with_categories: bool = False, category_filter: t.Iterable[str] = ()\n) -> list[str] | list[tuple[str, str]]:\n    flashes = app_ctx._flashes\n    if flashes is None:\n        flashes = session.pop(\"_flashes\") if \"_flashes\" in session else []\n        app_ctx._flashes = flashes\n    if category_filter:\n        flashes = list(filter(lambda f: f[0] in category_filter, flashes))\n    if not with_categories:\n        return [x[1] for x in flashes]\n    return flashes"
+              }
+            ],
+            "target": null,
+            "graph_backend": null,
+            "status": "partial",
+            "answer": "Partial answer. Some claims lacked verified support.\nThe `category_filter` filters the messages down to only those matching the provided categories. [E4]\n\nRetrieved sources:\n[E1] src/flask/helpers.py:369-372\n[E2] src/flask/helpers.py:387-389\n[E3] src/flask/helpers.py:363-367\n[E4] src/flask/helpers.py:374-377\n[E5] src/flask/helpers.py:360-399",
+            "timings_ms": {
+              "preparation": 103.82,
+              "embedding_import": 0.0,
+              "embedding_init": 0.0,
+              "retrieval": 102.05,
+              "provider_import": 0.01,
+              "provider_request": 1570.37,
+              "generation": 1572.11
+            },
+            "elapsed_ms": 2034
+          },
+          "http": {
+            "path": "/api/ask",
+            "status": 200,
+            "bytes": 3125,
+            "start_ms": 217044.07,
+            "headers_ms": 219081.75,
+            "body_read_ms": 219082.04,
+            "end_ms": 219082.11,
+            "total_ms": 2038.04
+          }
+        }
+      ]
+    },
+    {
+      "case": "dispatch",
+      "route": "vector",
+      "cli": {
+        "stdout": "Route: vector. A repository-wide question searches all indexed excerpts.\nInsufficient repository evidence.\n\nRetrieved sources:\n[E1] src/flask/ctx.py:406-407\n[E2] src/flask/app.py:993-1021\n[E3] src/flask/cli.py:1060-1106\n[E4] src/flask/views.py:182-191\n[E5] src/flask/views.py:16-135\n",
+        "stderr": "",
+        "exit_code": 0,
+        "elapsed_ms": 5299.79
+      },
+      "browser": [
+        {
+          "body": {
+            "claims": [],
+            "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+            "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+            "skipped_files": {},
+            "route": "vector",
+            "reason": "A repository-wide question searches all indexed excerpts.",
+            "operation": null,
+            "sources": [
+              {
+                "id": "E1",
+                "file": "src/flask/ctx.py",
+                "start": 406,
+                "end": 407,
+                "excerpt": "Apply routing to the current request, storing either the matched\nendpoint and args, or a routing exception."
+              },
+              {
+                "id": "E2",
+                "file": "src/flask/app.py",
+                "start": 993,
+                "end": 1021,
+                "excerpt": "def dispatch_request(self, ctx: AppContext) -> ft.ResponseReturnValue:\n        req = ctx.request\n\n        if req.routing_exception is not None:\n            self.raise_routing_exception(req)\n        rule: Rule = req.url_rule  # type: ignore[assignment]\n        # if we provide automatic options for this URL and the\n        # request came with the OPTIONS method, reply automatically\n        if (\n            getattr(rule, \"provide_automatic_options\", False)\n            and req.method == \"OPTIONS\"\n        ):\n            return self.make_default_options_response(ctx)\n        # otherwise dispatch to the handler for that endpoint\n        view_args: dict[str, t.Any] = req.view_args  # type: ignore[assignment]\n        return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]"
+              },
+              {
+                "id": "E3",
+                "file": "src/flask/cli.py",
+                "start": 1060,
+                "end": 1106,
+                "excerpt": "def routes_command(sort: str, all_methods: bool) -> None:\n    rules = list(current_app.url_map.iter_rules())\n\n    if not rules:\n        click.echo(\"No routes were registered.\")\n        return\n\n    ignored_methods = set() if all_methods else {\"HEAD\", \"OPTIONS\"}\n    host_matching = current_app.url_map.host_matching\n    has_domain = any(rule.host if host_matching else rule.subdomain for rule in rules)\n    rows = []\n\n    for rule in rules:\n        row = [\n            rule.endpoint,\n            \", \".join(sorted((rule.methods or set()) - ignored_methods)),\n        ]\n\n        if has_domain:\n            row.append((rule.host if host_matching else rule.subdomain) or \"\")\n\n        row.append(rule.rule)\n        rows.append(row)\n\n    headers = [\"Endpoint\", \"Methods\"]\n    sorts = [\"endpoint\", \"methods\"]\n\n    if has_domain:\n        headers.append(\"Host\" if host_matching else \"Subdomain\")\n        sorts.append(\"domain\")\n\n    headers.append(\"Rule\")\n    sorts.append(\"rule\")\n\n    try:\n        rows.sort(key=itemgetter(sorts.index(sort)))\n    except ValueError:\n        pass\n\n    rows.insert(0, headers)\n    widths = [max(len(row[i]) for row in rows) for i in range(len(headers))]\n    rows.insert(1, [\"-\" * w for w in widths])\n    template = \"  \".join(f\"{{{i}:<{w}}}\" for i, w in enumerate(widths))\n\n    for row in rows:\n        click.echo(template.format(*row))"
+              },
+              {
+                "id": "E4",
+                "file": "src/flask/views.py",
+                "start": 182,
+                "end": 191,
+                "excerpt": "def dispatch_request(self, **kwargs: t.Any) -> ft.ResponseReturnValue:\n        meth = getattr(self, request.method.lower(), None)\n\n        # If the request method is HEAD and we don't have a handler for it\n        # retry with GET.\n        if meth is None and request.method == \"HEAD\":\n            meth = getattr(self, \"get\", None)\n\n        assert meth is not None, f\"Unimplemented method {request.method!r}\"\n        return current_app.ensure_sync(meth)(**kwargs)  # type: ignore[no-any-return]"
+              },
+              {
+                "id": "E5",
+                "file": "src/flask/views.py",
+                "start": 16,
+                "end": 135,
+                "excerpt": "class View:\n\n    #: The methods this view is registered for. Uses the same default\n    #: (``[\"GET\", \"HEAD\", \"OPTIONS\"]``) as ``route`` and\n    #: ``add_url_rule`` by default.\n    methods: t.ClassVar[t.Collection[str] | None] = None\n\n    #: Control whether the ``OPTIONS`` method is handled automatically.\n    #: Uses the same default (``True``) as ``route`` and\n    #: ``add_url_rule`` by default.\n    provide_automatic_options: t.ClassVar[bool | None] = None\n\n    #: A list of decorators to apply, in order, to the generated view\n    #: function. Remember that ``@decorator`` syntax is applied bottom\n    #: to top, so the first decorator in the list would be the bottom\n    #: decorator.\n    #:\n    #: .. versionadded:: 0.8\n    decorators: t.ClassVar[list[t.Callable[..., t.Any]]] = []\n\n    #: Create a new instance of this view class for every request by\n    #: default. If a view subclass sets this to ``False``, the same\n    #: instance is used for every request.\n    #:\n    #: A single instance is more efficient, especially if complex setup\n    #: is done during init. However, storing data on ``self`` is no\n    #: longer safe across requests, and :data:`~flask.g` should be used\n    #: instead.\n    #:\n    #: .. versionadded:: 2.2\n    init_every_request: t.ClassVar[bool] = True"
+              }
+            ],
+            "target": null,
+            "graph_backend": null,
+            "status": "abstained",
+            "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] src/flask/ctx.py:406-407\n[E2] src/flask/app.py:993-1021\n[E3] src/flask/cli.py:1060-1106\n[E4] src/flask/views.py:182-191\n[E5] src/flask/views.py:16-135",
+            "timings_ms": {
+              "preparation": 96.26,
+              "embedding_import": 0.0,
+              "embedding_init": 0.0,
+              "retrieval": 107.23,
+              "provider_import": 0.01,
+              "provider_request": 2830.4,
+              "generation": 2830.97
+            },
+            "elapsed_ms": 3253
+          },
+          "http": {
+            "path": "/api/ask",
+            "status": 200,
+            "bytes": 5423,
+            "start_ms": 221802.84,
+            "headers_ms": 225057.89,
+            "body_read_ms": 225058.07,
+            "end_ms": 225058.22,
+            "total_ms": 3255.38
+          }
+        }
+      ]
+    },
+    {
+      "case": "holdout-flash-text-only",
+      "route": "vector",
+      "cli": {
+        "stdout": "Route: vector. A repository-wide question searches all indexed excerpts.\nInsufficient repository evidence.\n\nRetrieved sources:\n[E1] src/flask/helpers.py:363-367\n[E2] src/flask/helpers.py:360-399\n[E3] src/flask/helpers.py:326-357\n[E4] tests/test_basic.py:630-708\n[E5] src/flask/helpers.py:327-329\n",
+        "stderr": "",
+        "exit_code": 0,
+        "elapsed_ms": 2915.73
+      },
+      "browser": [
+        {
+          "body": {
+            "claims": [],
+            "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+            "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+            "skipped_files": {},
+            "route": "vector",
+            "reason": "A repository-wide question searches all indexed excerpts.",
+            "operation": null,
+            "sources": [
+              {
+                "id": "E1",
+                "file": "src/flask/helpers.py",
+                "start": 363,
+                "end": 367,
+                "excerpt": "Pulls all flashed messages from the session and returns them.\nFurther calls in the same request to the function will return\nthe same messages.  By default just the messages are returned,\nbut when `with_categories` is set to ``True``, the return value will\nbe a list of tuples in the form ``(category, message)`` instead."
+              },
+              {
+                "id": "E2",
+                "file": "src/flask/helpers.py",
+                "start": 360,
+                "end": 399,
+                "excerpt": "def get_flashed_messages(\n    with_categories: bool = False, category_filter: t.Iterable[str] = ()\n) -> list[str] | list[tuple[str, str]]:\n    flashes = app_ctx._flashes\n    if flashes is None:\n        flashes = session.pop(\"_flashes\") if \"_flashes\" in session else []\n        app_ctx._flashes = flashes\n    if category_filter:\n        flashes = list(filter(lambda f: f[0] in category_filter, flashes))\n    if not with_categories:\n        return [x[1] for x in flashes]\n    return flashes"
+              },
+              {
+                "id": "E3",
+                "file": "src/flask/helpers.py",
+                "start": 326,
+                "end": 357,
+                "excerpt": "def flash(message: str, category: str = \"message\") -> None:\n    # Original implementation:\n    #\n    #     session.setdefault('_flashes', []).append((category, message))\n    #\n    # This assumed that changes made to mutable structures in the session are\n    # always in sync with the session object, which is not true for session\n    # implementations that use external storage for keeping their keys/values.\n    flashes = session.get(\"_flashes\", [])\n    flashes.append((category, message))\n    session[\"_flashes\"] = flashes\n    app = current_app._get_current_object()\n    message_flashed.send(\n        app,\n        _async_wrapper=app.ensure_sync,\n        message=message,\n        category=category,\n    )"
+              },
+              {
+                "id": "E4",
+                "file": "tests/test_basic.py",
+                "start": 630,
+                "end": 708,
+                "excerpt": "def test_extended_flashing(app):\n    # Be sure app.testing=True below, else tests can fail silently.\n    #\n    # Specifically, if app.testing is not set to True, the AssertionErrors\n    # in the view functions will cause a 500 response to the test client\n    # instead of propagating exceptions.\n\n    @app.route(\"/\")\n    def index():\n        flask.flash(\"Hello World\")\n        flask.flash(\"Hello World\", \"error\")\n        flask.flash(Markup(\"<em>Testing</em>\"), \"warning\")\n        return \"\"\n\n    @app.route(\"/test/\")\n    def test():\n        messages = flask.get_flashed_messages()\n        assert list(messages) == [\n            \"Hello World\",\n            \"Hello World\",\n            Markup(\"<em>Testing</em>\"),\n        ]\n        return \"\"\n\n    @app.route(\"/test_with_categories/\")\n    def test_with_categories():\n        messages = flask.get_flashed_messages(with_categories=True)\n        assert len(messages) == 3\n        assert list(messages) == [\n            (\"message\", \"Hello World\"),\n            (\"error\", \"Hello World\"),\n            (\"warning\", Markup(\"<em>Testing</em>\")),\n        ]\n        return \"\"\n\n    @app.route(\"/test_filter/\")\n    def test_filter():\n        messages = flask.get_flashed_messages(\n            category_filter=[\"message\"], with_categories=True\n        )\n        assert list(messages) == [(\"message\", \"Hello World\")]\n        return \"\"\n\n    @app.route(\"/test_filters/\")\n    def test_filters():\n        messages = flask.get_flashed_messages(\n            category_filter=[\"message\", \"warning\"], with_categories=True\n        )\n        assert list(messages) == [\n            (\"message\", \"Hello World\"),\n            (\"warning\", Markup(\"<em>Testing</em>\")),\n        ]\n        return \"\"\n\n    @app.route(\"/test_filters_without_returning_categories/\")\n    def test_filters2():\n        messages = flask.get_flashed_messages(category_filter=[\"message\", \"warning\"])\n        assert len(messages) == 2\n        assert messages[0] == \"Hello World\"\n        assert messages[1] == Markup(\"<em>Testing</em>\")\n        return \"\"\n\n    # Create new test client on each test to clean flashed messages.\n\n    client = app.test_client()\n    client.get(\"/\")\n    client.get(\"/test_with_categories/\")\n\n    client = app.test_client()\n    client.get(\"/\")\n    client.get(\"/test_filter/\")\n\n    client = app.test_client()\n    client.get(\"/\")\n    client.get(\"/test_filters/\")\n\n    client = app.test_client()\n    client.get(\"/\")\n    client.get(\"/test_filters_without_returning_categories/\")"
+              },
+              {
+                "id": "E5",
+                "file": "src/flask/helpers.py",
+                "start": 327,
+                "end": 329,
+                "excerpt": "Flashes a message to the next request.  In order to remove the\nflashed message from the session and to display it to the user,\nthe template has to call :func:`get_flashed_messages`."
+              }
+            ],
+            "target": null,
+            "graph_backend": null,
+            "status": "abstained",
+            "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] src/flask/helpers.py:363-367\n[E2] src/flask/helpers.py:360-399\n[E3] src/flask/helpers.py:326-357\n[E4] tests/test_basic.py:630-708\n[E5] src/flask/helpers.py:327-329",
+            "timings_ms": {
+              "preparation": 90.34,
+              "embedding_import": 0.0,
+              "embedding_init": 0.0,
+              "retrieval": 88.79,
+              "provider_import": 0.01,
+              "provider_request": 1274.31,
+              "generation": 1275.03
+            },
+            "elapsed_ms": 1657
+          },
+          "http": {
+            "path": "/api/ask",
+            "status": 200,
+            "bytes": 5621,
+            "start_ms": 230358.11,
+            "headers_ms": 232017.67,
+            "body_read_ms": 232017.86,
+            "end_ms": 232017.96,
+            "total_ms": 1659.85
+          }
+        }
+      ]
+    },
+    {
+      "case": "holdout-automatic-options",
+      "route": "vector",
+      "cli": {
+        "stdout": "Route: vector. A repository-wide question searches all indexed excerpts.\nInsufficient repository evidence.\n\nRetrieved sources:\n[E1] src/flask/views.py:16-135\n[E2] src/flask/views.py:86-135\n[E3] tests/test_views.py:117-133\n[E4] tests/test_views.py:136-149\n[E5] tests/test_views.py:101-114\n",
+        "stderr": "",
+        "exit_code": 0,
+        "elapsed_ms": 2186.36
+      },
+      "browser": [
+        {
+          "body": {
+            "claims": [],
+            "snapshot": "16ef577c19af0489dae4151d7a2c089b7e278d5f12b4f80eeca29d7ba1ca3ceb",
+            "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+            "skipped_files": {},
+            "route": "vector",
+            "reason": "A repository-wide question searches all indexed excerpts.",
+            "operation": null,
+            "sources": [
+              {
+                "id": "E1",
+                "file": "src/flask/views.py",
+                "start": 16,
+                "end": 135,
+                "excerpt": "class View:\n\n    #: The methods this view is registered for. Uses the same default\n    #: (``[\"GET\", \"HEAD\", \"OPTIONS\"]``) as ``route`` and\n    #: ``add_url_rule`` by default.\n    methods: t.ClassVar[t.Collection[str] | None] = None\n\n    #: Control whether the ``OPTIONS`` method is handled automatically.\n    #: Uses the same default (``True``) as ``route`` and\n    #: ``add_url_rule`` by default.\n    provide_automatic_options: t.ClassVar[bool | None] = None\n\n    #: A list of decorators to apply, in order, to the generated view\n    #: function. Remember that ``@decorator`` syntax is applied bottom\n    #: to top, so the first decorator in the list would be the bottom\n    #: decorator.\n    #:\n    #: .. versionadded:: 0.8\n    decorators: t.ClassVar[list[t.Callable[..., t.Any]]] = []\n\n    #: Create a new instance of this view class for every request by\n    #: default. If a view subclass sets this to ``False``, the same\n    #: instance is used for every request.\n    #:\n    #: A single instance is more efficient, especially if complex setup\n    #: is done during init. However, storing data on ``self`` is no\n    #: longer safe across requests, and :data:`~flask.g` should be used\n    #: instead.\n    #:\n    #: .. versionadded:: 2.2\n    init_every_request: t.ClassVar[bool] = True"
+              },
+              {
+                "id": "E2",
+                "file": "src/flask/views.py",
+                "start": 86,
+                "end": 135,
+                "excerpt": "def as_view(\n        cls, name: str, *class_args: t.Any, **class_kwargs: t.Any\n    ) -> ft.RouteCallable:\n        if cls.init_every_request:\n\n            def view(**kwargs: t.Any) -> ft.ResponseReturnValue:\n                self = view.view_class(  # type: ignore[attr-defined]\n                    *class_args, **class_kwargs\n                )\n                return current_app.ensure_sync(self.dispatch_request)(**kwargs)  # type: ignore[no-any-return]\n\n        else:\n            self = cls(*class_args, **class_kwargs)  # pyright: ignore\n\n            def view(**kwargs: t.Any) -> ft.ResponseReturnValue:\n                return current_app.ensure_sync(self.dispatch_request)(**kwargs)  # type: ignore[no-any-return]\n\n        if cls.decorators:\n            view.__name__ = name\n            view.__module__ = cls.__module__\n            for decorator in cls.decorators:\n                view = decorator(view)\n\n        # We attach the view class to the view function for two reasons:\n        # first of all it allows us to easily figure out what class-based\n        # view this thing came from, secondly it's also used for instantiating\n        # the view class so you can actually replace it with something else\n        # for testing purposes and debugging.\n        view.view_class = cls  # type: ignore\n        view.__name__ = name\n        view.__doc__ = cls.__doc__\n        view.__module__ = cls.__module__\n        view.methods = cls.methods  # type: ignore\n        view.provide_automatic_options = cls.provide_automatic_options  # type: ignore\n        return view"
+              },
+              {
+                "id": "E3",
+                "file": "tests/test_views.py",
+                "start": 117,
+                "end": 133,
+                "excerpt": "def test_view_provide_automatic_options_attr_enable(\n    app: flask.Flask, client: FlaskClient\n) -> None:\n    app.config[\"PROVIDE_AUTOMATIC_OPTIONS\"] = False\n\n    class Index(flask.views.View):\n        provide_automatic_options = True\n\n        def dispatch_request(self):\n            return \"Hello World!\"\n\n    app.add_url_rule(\"/\", view_func=Index.as_view(\"index\"))\n    rv = client.options(\"/\")\n    assert rv.allow == {\"GET\", \"HEAD\", \"OPTIONS\"}"
+              },
+              {
+                "id": "E4",
+                "file": "tests/test_views.py",
+                "start": 136,
+                "end": 149,
+                "excerpt": "def test_provide_automatic_options_method_disable(\n    app: flask.Flask, client: FlaskClient\n) -> None:\n\n    class Index(flask.views.View):\n        methods = [\"OPTIONS\"]\n\n        def dispatch_request(self):\n            return \"\", {\"X-Test\": \"test\"}\n\n    app.add_url_rule(\"/\", view_func=Index.as_view(\"index\"))\n    rv = client.options()\n    assert rv.headers[\"X-Test\"] == \"test\""
+              },
+              {
+                "id": "E5",
+                "file": "tests/test_views.py",
+                "start": 101,
+                "end": 114,
+                "excerpt": "def test_view_provide_automatic_options_attr_disable(\n    app: flask.Flask, client: FlaskClient\n) -> None:\n\n    class Index(flask.views.View):\n        provide_automatic_options = False\n\n        def dispatch_request(self):\n            return \"Hello World!\"\n\n    app.add_url_rule(\"/\", view_func=Index.as_view(\"index\"))\n    rv = client.options()\n    assert rv.status_code == 405"
+              }
+            ],
+            "target": null,
+            "graph_backend": null,
+            "status": "abstained",
+            "answer": "Insufficient repository evidence.\n\nRetrieved sources:\n[E1] src/flask/views.py:16-135\n[E2] src/flask/views.py:86-135\n[E3] tests/test_views.py:117-133\n[E4] tests/test_views.py:136-149\n[E5] tests/test_views.py:101-114",
+            "timings_ms": {
+              "preparation": 108.2,
+              "embedding_import": 0.0,
+              "embedding_init": 0.0,
+              "retrieval": 106.08,
+              "provider_import": 0.01,
+              "provider_request": 956.94,
+              "generation": 957.65
+            },
+            "elapsed_ms": 1409
+          },
+          "http": {
+            "path": "/api/ask",
+            "status": 200,
+            "bytes": 5410,
+            "start_ms": 234933.81,
+            "headers_ms": 236345.43,
+            "body_read_ms": 236345.69,
+            "end_ms": 236345.9,
+            "total_ms": 1412.09
+          }
+        }
+      ]
+    }
+  ],
+  "retrieval_ablation": [
+    {
+      "case": "discount",
+      "arms": {
+        "global_dense": {
+          "timings_ms": [
+            26.73,
+            28.4,
+            29.46
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 1.0
+          },
+          "rejected_hits": 0,
+          "candidate_count": 9
+        },
+        "global_hybrid": {
+          "timings_ms": [
+            46.78,
+            33.31,
+            30.14
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 0.5
+          },
+          "rejected_hits": 0,
+          "candidate_count": 9
+        },
+        "scoped_dense": {
+          "timings_ms": [
+            22.99,
+            23.65,
+            24.25
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 1.0
+          },
+          "rejected_hits": 0,
+          "candidate_count": 1
+        },
+        "scoped_hybrid": {
+          "timings_ms": [
+            29.72,
+            25.75,
+            25.89
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 1.0
+          },
+          "rejected_hits": 0,
+          "candidate_count": 1
+        }
+      }
+    },
+    {
+      "case": "impact",
+      "arms": {
+        "global_dense": {
+          "timings_ms": [
+            29.35,
+            28.73,
+            27.92
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 0.25
+          },
+          "rejected_hits": 0,
+          "candidate_count": 9
+        },
+        "global_hybrid": {
+          "timings_ms": [
+            30.58,
+            26.69,
+            28.24
+          ],
+          "scores": {
+            "recall": 0.5,
+            "reciprocal_rank": 0.5
+          },
+          "rejected_hits": 0,
+          "candidate_count": 9
+        },
+        "scoped_dense": {
+          "timings_ms": [
+            26.76,
+            32.89,
+            29.45
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 0.25
+          },
+          "rejected_hits": 0,
+          "candidate_count": 6
+        },
+        "scoped_hybrid": {
+          "timings_ms": [
+            37.76,
+            32.72,
+            29.61
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 0.5
+          },
+          "rejected_hits": 0,
+          "candidate_count": 6
+        }
+      }
+    },
+    {
+      "case": "missing-rationale",
+      "arms": {
+        "global_dense": {
+          "timings_ms": [
+            51.71,
+            58.26,
+            87.55
+          ],
+          "scores": null,
+          "rejected_hits": 0,
+          "candidate_count": 9
+        },
+        "global_hybrid": {
+          "timings_ms": [
+            118.26,
+            138.94,
+            81.32
+          ],
+          "scores": null,
+          "rejected_hits": 0,
+          "candidate_count": 9
+        },
+        "scoped_dense": {
+          "timings_ms": [
+            186.16,
+            55.99,
+            30.71
+          ],
+          "scores": null,
+          "rejected_hits": 0,
+          "candidate_count": 6
+        },
+        "scoped_hybrid": {
+          "timings_ms": [
+            32.43,
+            37.74,
+            37.61
+          ],
+          "scores": null,
+          "rejected_hits": 0,
+          "candidate_count": 6
+        }
+      }
+    },
+    {
+      "case": "flash-storage",
+      "arms": {
+        "global_dense": {
+          "timings_ms": [
+            430.73,
+            1374.96,
+            442.39
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 1.0
+          },
+          "rejected_hits": 0,
+          "candidate_count": 2589
+        },
+        "global_hybrid": {
+          "timings_ms": [
+            694.85,
+            713.43,
+            902.98
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 1.0
+          },
+          "rejected_hits": 0,
+          "candidate_count": 2589
+        },
+        "scoped_dense": {
+          "timings_ms": [
+            41.05,
+            25.05,
+            26.13
+          ],
+          "scores": {
+            "recall": 0.5,
+            "reciprocal_rank": 1.0
+          },
+          "rejected_hits": 0,
+          "candidate_count": 18
+        },
+        "scoped_hybrid": {
+          "timings_ms": [
+            36.75,
+            33.96,
+            34.92
+          ],
+          "scores": {
+            "recall": 0.5,
+            "reciprocal_rank": 1.0
+          },
+          "rejected_hits": 0,
+          "candidate_count": 18
+        }
+      }
+    },
+    {
+      "case": "flash-filter",
+      "arms": {
+        "global_dense": {
+          "timings_ms": [
+            434.09,
+            631.69,
+            456.68
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 0.2
+          },
+          "rejected_hits": 0,
+          "candidate_count": 2589
+        },
+        "global_hybrid": {
+          "timings_ms": [
+            681.51,
+            833.61,
+            613.46
+          ],
+          "scores": {
+            "recall": 0.0,
+            "reciprocal_rank": 0.0
+          },
+          "rejected_hits": 0,
+          "candidate_count": 2589
+        },
+        "scoped_dense": {
+          "timings_ms": [
+            87.13,
+            35.26,
+            31.5
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 0.2
+          },
+          "rejected_hits": 0,
+          "candidate_count": 8
+        },
+        "scoped_hybrid": {
+          "timings_ms": [
+            34.74,
+            27.49,
+            29.57
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 0.2
+          },
+          "rejected_hits": 0,
+          "candidate_count": 8
+        }
+      }
+    },
+    {
+      "case": "dispatch",
+      "arms": {
+        "global_dense": {
+          "timings_ms": [
+            393.36,
+            472.11,
+            707.62
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 0.5
+          },
+          "rejected_hits": 0,
+          "candidate_count": 2589
+        },
+        "global_hybrid": {
+          "timings_ms": [
+            606.56,
+            597.02,
+            590.29
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 0.3333333333333333
+          },
+          "rejected_hits": 0,
+          "candidate_count": 2589
+        },
+        "scoped_dense": {
+          "timings_ms": [
+            42.7,
+            31.8,
+            28.04
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 1.0
+          },
+          "rejected_hits": 0,
+          "candidate_count": 57
+        },
+        "scoped_hybrid": {
+          "timings_ms": [
+            37.71,
+            35.36,
+            34.7
+          ],
+          "scores": {
+            "recall": 1.0,
+            "reciprocal_rank": 0.5
+          },
+          "rejected_hits": 0,
+          "candidate_count": 57
+        }
+      }
+    }
+  ]
+}

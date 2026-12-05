@@ -3,7 +3,7 @@ from pathlib import Path
 
 from codearchguard import analysis
 from codearchguard.analysis.extractor import extract_graph
-from codearchguard.models import EdgeKind, NodeRole
+from codearchguard.models import Edge, EdgeKind, NodeRole
 
 
 REPO = Path(__file__).parent / "fixtures" / "sample_repo"
@@ -47,9 +47,8 @@ def test_calls():
     assert ("shop.billing.checkout", "shop.billing.make_item") in c
     assert ("shop.billing.checkout", "shop.billing.helper") in c
 
-    # Constructor calls should point to __init__, not the class node.
-    assert ("shop.billing.make_item", "shop.models.Item.__init__") in c
-    assert ("shop.billing.make_item", "shop.models.DiscountedItem") not in c
+    assert Edge("shop.billing.make_item", "shop.models.DiscountedItem", EdgeKind.CALLS, 5) in g.edges
+    assert Edge("shop.billing.make_item", "shop.models.Item.__init__", EdgeKind.INITIALIZES, 5) in g.edges
 
 
 def test_repo_root_src_layout_uses_importable_module_names(tmp_path):
