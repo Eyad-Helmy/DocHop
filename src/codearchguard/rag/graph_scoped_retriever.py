@@ -200,7 +200,47 @@ def _supplemental_hits(query: str | None, chunks: list[Chunk], excluded: set[str
     from codearchguard.rag.llama_bm25_retriever import build_bm25_retriever
 
     retriever = build_bm25_retriever(chunks=candidates, similarity_top_k=min(limit, len(candidates)))
-    return [hit for hit in retriever.retrieve(query) if hit.score is not None and hit.score > 0][:limit]
+    hits = [hit for hit in retriever.retrieve(query) if hit.score is not None and hit.score > 0]
+    return _expand_markdown_headings(hits, candidates)[:limit]
+
+
+_MARKDOWN_HEADING = re.compile(r"#{1,6}[ \t]+\S[^\r\n]*")
+
+
+def _expand_markdown_headings(hits, candidates):
+    """Use the adjacent paragraph when lexical search selects a section title."""
+    headings = {chunk.id: chunk for chunk in candidates
+                if chunk.source_type == "markdown" and _MARKDOWN_HEADING.fullmatch(chunk.text.strip())}
+    if not any(hit.node.node_id in headings for hit in hits):
+        return hits
+
+    from llama_index.core.schema import NodeWithScore
+    from codearchguard.rag.llama_vector_index import dense_nodes
+
+    paragraphs = {(chunk.parent_document_id, chunk.chunk_index): chunk for chunk in candidates
+                  if chunk.source_type == "markdown" and chunk.id not in headings}
+    selected = {}
+    for hit in hits:
+        if heading := headings.get(hit.node.node_id):
+            paragraph = paragraphs.get((heading.parent_document_id, heading.chunk_index + 1))
+            if paragraph is not None:
+                hit = NodeWithScore(node=dense_nodes([paragraph])[0], score=hit.score)
+        selected.setdefault(hit.node.node_id, hit)
+    return list(selected.values())
+
+
+def _implementation_hits(chunks: list[Chunk], symbols: tuple[str, ...], ranked: list[NodeWithScore]):
+    from llama_index.core.schema import NodeWithScore
+    from codearchguard.rag.llama_vector_index import dense_nodes
+
+    implementations = {}
+    for chunk in chunks:
+        if chunk.source_type == "code" and chunk.owner_symbol_id in symbols:
+            implementations.setdefault(chunk.owner_symbol_id, chunk)
+    best = [implementations[symbol] for symbol in symbols if symbol in implementations]
+    existing = {hit.node.node_id: hit for hit in ranked}
+    return [existing[node.node_id] if node.node_id in existing else NodeWithScore(node=node)
+            for node in dense_nodes(best)]
 
 
 def retrieve_graph_scoped(
@@ -216,6 +256,7 @@ def retrieve_graph_scoped(
     cache_embeddings: bool = False,
     scope: set[str] | None = None,
     supplemental_query: str | None = None,
+    implementation_symbols: tuple[str, ...] = (),
 ) -> GraphScopedRetrievalResult:
     """
     Run Hybrid (BGE Vector + BM25 Reciprocal Rank Fusion) retrieval restricted
@@ -264,9 +305,16 @@ def retrieve_graph_scoped(
     )
 
     results = scoped_hybrid_retriever.retrieve(query)
+    reserved = 0
+    if implementation_symbols:
+        implementations = _implementation_hits(scoped_chunks, implementation_symbols[:effective_top_k], results)
+        implementation_ids = {hit.node.node_id for hit in implementations}
+        results = implementations + [hit for hit in results if hit.node.node_id not in implementation_ids]
+        results = results[:effective_top_k]
+        reserved = len(implementations)
 
     shared_state_chunk_id = None
-    if similarity_top_k > 1:
+    if similarity_top_k > max(1, reserved):
         candidates = _shared_state_candidates(query, chunks, start_symbol, blast_symbols)
         if candidates:
             # Reserve one existing evidence slot for a complementary code access.
@@ -286,7 +334,7 @@ def retrieve_graph_scoped(
         scoped_results = [hit for hit in results if hit.node.node_id != shared_state_chunk_id]
         excluded = {chunk.id for chunk in scoped_chunks}
         excluded.update(hit.node.node_id for hit in shared)
-        available = similarity_top_k - len(shared) - bool(scoped_results)
+        available = similarity_top_k - len(shared) - max(reserved, bool(scoped_results))
         supplemental = _supplemental_hits(supplemental_query, chunks, excluded,
                                           min(supplemental_budget, available))
         scoped_limit = similarity_top_k - len(shared) - len(supplemental)

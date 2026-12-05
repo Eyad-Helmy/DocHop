@@ -5,7 +5,7 @@ from unittest.mock import Mock
 import pytest
 
 from codearchguard.cli import main
-from codearchguard.models import CodeGraph, Node, NodeKind
+from codearchguard.models import CodeGraph, Node, NodeKind, NodeRole
 from codearchguard.rag.router import QueryClarification, plan_query
 
 
@@ -23,6 +23,12 @@ def symbols():
     ("shop.price", "Who directly calls price?", ("graph", "callers", "shop.price")),
     (None, "Who calls shop.price?", ("graph", "callers", "shop.price")),
     (None, "Where is `price()` called?", ("graph", "callers", "shop.price")),
+    (None, "Where in the code do we use `price()` to make a decision?", ("graph", "callers", "shop.price")),
+    (None, "Where in this project is the pricing helper invoked? The Python name is price.",
+     ("graph", "callers", "shop.price")),
+    (None, "Which parts of the library call shop.price?", ("graph", "callers", "shop.price")),
+    (None, "What does checkout call inside this repo?", ("graph", "callees", "shop.checkout")),
+    (None, "What functions does checkout depend on directly?", ("graph", "callees", "shop.checkout")),
     (None, "What does checkout call?", ("graph", "callees", "shop.checkout")),
     (None, "What breaks if I change price?", ("graph", "impact", "shop.price")),
     (None, "Which tests cover price?", ("graph", "tests", "shop.price")),
@@ -54,6 +60,7 @@ def test_conflicting_or_missing_target(symbol, question, options, symbols):
 @pytest.mark.parametrize("question", [
     "What breaks if price changes and why?",
     "What breaks and why if I change price?",
+    "If I edit price, what breaks and why?",
 ])
 def test_impact_and_why_requests_only_a_scoped_explanation(question, symbols):
     route = plan_query(None, question, symbols)
@@ -85,6 +92,20 @@ def test_generic_question_uses_explicit_symbol_or_falls_back_on_ambiguity(symbol
                       symbols).symbol == "app.get_flashed_messages"
     assert plan_query(None, "Which session entry does flash write, and which helper removes it?",
                       symbols).symbol == "app.flash"
+
+
+def test_router_keeps_two_qualified_functions_in_explanation_scope(symbols):
+    route = plan_query(None, "How do shop.checkout and shop.price work together?", symbols)
+    assert (route.name, route.operation, route.symbol) == ("hybrid", "explain", "shop.checkout")
+    assert route.related_symbols == ("shop.price",)
+
+
+def test_a_plain_word_does_not_bind_to_an_unrelated_test_fixture(symbols):
+    symbols.add_node(Node("tests.test_shop", NodeKind.MODULE, "test_shop", "tests/test_shop.py",
+                          roles=frozenset({NodeRole.TEST})))
+    symbols.add_node(Node("tests.test_shop.worker", NodeKind.FUNCTION, "worker", "tests/test_shop.py"))
+    assert plan_query(None, "How is a worker restarted after a crash?", symbols).name == "vector"
+    assert plan_query(None, "What does tests.test_shop.worker call?", symbols).symbol == "tests.test_shop.worker"
 
 
 def test_ask_constructor_and_compound_caller_use_structural_evidence(tmp_path, monkeypatch):
@@ -166,6 +187,7 @@ def test_ask_resolves_cached_aliases_and_returns_callees_and_tests_without_a_pro
     first = answer.ask_repository(tmp_path, None, "Callers of billing.cost.", details=details)
     assert "billing.total (billing.py:3)" in first and details["target"] == "shop.price"
     assert answer.ask_repository(tmp_path, None, "Who calls cost?") == first
+    assert answer.ask_repository(tmp_path, None, "Where in this repository do we use cost to calculate totals?") == first
     assert "shop.price (billing.py:3)" in answer.ask_repository(tmp_path, None, "Callees of total")
     test_answer = answer.ask_repository(tmp_path, None, "Which tests cover cost?", details=details)
     assert "python -m pytest" in test_answer and "test_billing.py::test_total" in test_answer

@@ -58,6 +58,9 @@ ACCEPTED = [
       "E2": "def test_discount(self):\n        assert checkout(100) == 90"}),
     ("get_flashed_messages keeps only messages whose category is in category_filter",
      {"E1": FLASK}, {"E1": "flashes = list(filter(lambda f: f[0] in category_filter, flashes))"}),
+    ("Inventory reports must complete within 75 ms.",
+     {"E1": "Inventory reports must complete within 75 ms. The policy does not explain the threshold."},
+     {"E1": "Inventory reports must complete within 75 ms."}),
 ]
 
 REJECTED = [
@@ -137,3 +140,19 @@ def test_reversed_timing_bound_warns():
     warnings = _verify_claim(claim("Checkout can take at least 200 ms.", {"E1": "within 200 ms"}),
                              {"E1": ADR})
     assert any("opposite direction" in reason for reason in warnings)
+
+
+@pytest.mark.parametrize("prefix, warns", [("", False), ("    receiver()\n", True)])
+def test_guarded_early_return_only_supports_call_skipped_by_the_guard(prefix, warns):
+    quote = "if self.is_muted:\n        return []"
+    excerpt = "def send(self):\n" + prefix + "    " + quote + "\n    for receiver in self.receivers:\n        receiver()"
+    item = claim("If the signal is muted, send returns an empty list and does not invoke any receivers.", {"E1": quote})
+    assert bool(_verify_claim(item, {"E1": excerpt})) == warns
+
+
+def test_equivalent_negation_preserves_positive_claim_warning():
+    quote = "if not iscoroutinefunction(receiver):\n    raise RuntimeError()"
+    text = "The non-coroutine receiver raises RuntimeError."
+    assert _verify_claim(claim(text, {"E1": quote}), {"E1": quote}) == []
+    inverted = claim("The coroutine receiver raises RuntimeError.", {"E1": quote})
+    assert _verify_claim(inverted, {"E1": quote})

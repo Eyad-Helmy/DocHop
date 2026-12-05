@@ -215,7 +215,9 @@ def main(argv=None):
             print(ask_repository(args.repo, args.symbol, args.question, top_k=args.top_k, details=details,
                                  on_route=show_route if args.show_route else None, neo4j_uri=args.neo4j_uri,
                                  snapshot_options=SnapshotOptions(use_jedi=not args.no_jedi)))
-            if "provider_error" in (details.get("status"), details.get("explanation_status")):
+            if {"provider_error", "verification_failed", "abstained"}.intersection(
+                (details.get("status"), details.get("explanation_status"))
+            ):
                 excerpts = [source for source in details.get("sources", []) if source["id"].startswith("E")]
                 if excerpts:
                     print("\nVerified excerpts")
