@@ -15,7 +15,8 @@ def selection_metadata(result, hit):
     shared_state = getattr(result, "shared_state_chunk_id", None)
     if shared_state and hit.node.node_id == shared_state:
         return {"selection": "shared_state"}
-    if hit.node.node_id in getattr(result, "supplemental_chunk_ids", ()):
+    supplemental = getattr(result, "supplemental_chunk_ids", ())
+    if supplemental and hit.node.node_id in supplemental:
         return {"selection": "supplemental"}
     return {}
 

@@ -55,15 +55,22 @@ function pytestCommand(root, instruction) {
   const cmd = instruction.replace(/^From the repository root: /, "");
   root.append(el("pre",cmd)); if (cmd.startsWith("python -m pytest")) root.append(copy("Copy command",cmd));
 }
-async function status() {
+async function status(initialize = false) {
   try {
     const s = await request("/api/status"), stages = Object.entries(s.readiness);
+    if (initialize) {
+      $("jedi").defaultChecked = $("jedi").checked = s.use_jedi;
+      $("neo").defaultChecked = $("neo").checked = s.neo4j_configured;
+      if (s.neo4j_configured) $("uri").defaultValue = $("uri").value = "";
+    }
     const done = stages.filter(([,v])=>v.state === "done").length;
     const failed = stages.filter(([,v])=>v.state === "failed").map(([k])=>k);
     const running = stages.filter(([,v])=>v.state === "running").map(([k])=>k);
     $("ready").textContent = (running.length ? "Warming up: "+running.join(", ") : failed.length ?
       "Warm-up failed: "+failed.join(", ") : done === 4 ? "Ready" : "Warming up") + " · "+done+"/4";
-    $("indexNotice").textContent = s.readiness.index.state === "done" ? "" : "Index still building or unavailable. This question may take longer.";
+    $("indexNotice").textContent = s.readiness.index.state === "done" ? "" :
+      s.readiness.index.state === "failed" ? "Index warm-up failed. Ranked questions may take longer." :
+      "Index still building, this question may take longer.";
     $("model").textContent = s.model+" · "+(s.key_present ? "Key present" : "Key missing");
     $("privacy").textContent = "For generated answers, retrieved excerpts are sent to "+s.model+".";
   } catch(e) { $("ready").textContent = "Server unavailable"; }
@@ -100,7 +107,7 @@ async function searchSymbols(q) {
   const seq = ++symbolSearch;
   try {
     const r = await request("/api/symbols?"+new URLSearchParams({q,limit:35,snapshot:repo.snapshot}));
-    if (seq === symbolSearch) $("symbols").replaceChildren(...r.symbols.map(s=>new Option(s,s)));
+    if (repo && seq === symbolSearch) $("symbols").replaceChildren(...r.symbols.map(s=>new Option(s,s)));
   } catch(e) { info(e.message); }
 }
 let searchTimer;
@@ -166,8 +173,10 @@ function renderAnswer(r, payload, ms) {
     "warn" : ["error","invalid_answer","provider_error"].includes(r.status) ? "error" : "";
   root.append(el("span",r.status||"Unknown","badge "+color));
   if (r.route) root.append(el("span",r.route,"badge"),el("p",r.reason));
+  if (payload.clarify === false && !r.clarification_skipped) root.append(el("small","Clarification is off."));
   if (r.clarification_skipped) {
-    root.append(el("p","Clarification is off. Answered by repository-wide search.","warn"),
+    root.append(el("p",r.error ? "Clarification is off. Repository-wide search was attempted." :
+      "Clarification is off. Answered by repository-wide search.","warn"),
       action("Ask with clarification",()=>runAsk({...payload,clarify:true})),el("p",r.clarification_message));
   }
   root.append(el("p",r.answer || r.error,"text"));
@@ -208,7 +217,7 @@ $("askForm").onsubmit = e=>{
   runAsk({repo:repo.repo_path,snapshot:repo.snapshot,question:$("question").value,symbol:$("target").value,
     clarify:$("clarify").checked,route:$("mode").value.toLowerCase(),top_k:Number($("topK").value),
     max_hops:$("maxHops").value===""?null:Number($("maxHops").value),include_containers:$("containers").checked,
-    neo4j_uri:$("neo").checked?$("uri").value:"",neo4j_user:$("neoUser").value});
+    neo4j_uri:$("neo").checked?($("uri").value||null):"",neo4j_user:$("neoUser").value});
 };
 
 
@@ -297,5 +306,5 @@ formTask("compareForm",async()=>{
     $("arms").append(card);
   }
 });
-requestAnimationFrame(()=>setTimeout(()=>{status();analyze();setInterval(status,2500);},0));
+requestAnimationFrame(()=>setTimeout(async()=>{await status(true);analyze();setInterval(status,2500);},0));
 

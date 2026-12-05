@@ -497,7 +497,8 @@ class DemoEngine:
 
         groups = {"Callers": direct_callers, "Subclasses": direct_subclasses, "Members": direct_defines,
                   "Tests": {n for n in blast_set if entry.graph.nodes[n].test_selector},
-                  "Docs": {e.dst for e in entry.graph.edges_of(EdgeKind.DOCUMENTED_BY) if e.src in blast_set}}
+                  "Docs": {e.dst for e in entry.graph.edges_of(EdgeKind.DOCUMENTED_BY)
+                           if e.src in blast_set and entry.graph.nodes[e.dst].source_type != "code"}}
         return {
             "groups": {name: [dict(id=n, file=entry.graph.nodes[n].file, line=entry.graph.nodes[n].start_line)
                               for n in sorted(ids) if n in entry.graph.nodes] for name, ids in groups.items()},
@@ -794,7 +795,8 @@ class CodeArchGuardHTTPHandler(BaseHTTPRequestHandler):
             if route == "/api/status":
                 entry = ENGINE.repos.get(ENGINE.current_repo_key)
                 self._send_json({"status": "ok", "active_repo": entry.rel_or_display_path if entry else None,
-                                 "readiness": ENGINE.readiness.state()[0], **ui_support.provider_info()})
+                                 "readiness": ENGINE.readiness.state()[0], "use_jedi": ENGINE.snapshot_options.use_jedi,
+                                 "neo4j_configured": bool(os.getenv("CAG_NEO4J_URI")), **ui_support.provider_info()})
                 return
             if route in {"/api/symbols", "/api/graph"}:
                 entry = ENGINE.get_active_entry(refresh=False)

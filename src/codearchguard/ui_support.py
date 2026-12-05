@@ -142,7 +142,8 @@ def ask(entry, body, warmup, started):
             details=result, metrics=metrics, snapshot_options=entry.graph.snapshot_options,
             prepared_snapshot=(entry.graph, entry.chunks), **ask_options(body))
     except QueryClarification as exc:
-        result.update(status="clarification", answer=str(exc), clarification_message=str(exc), candidates=exc.candidates)
+        result.update(status="clarification", answer=str(exc), error=str(exc),
+                      clarification_message=str(exc), candidates=exc.candidates)
     except InvalidAnswerError as exc:
         result.update(status="invalid_answer", answer=str(exc).splitlines()[0])
     except (ValueError, RuntimeError, ImportError, OSError) as exc:

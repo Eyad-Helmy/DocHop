@@ -114,3 +114,39 @@ class PhaseFourUI(unittest.TestCase):
         for headers in ({"Host":"external.invalid"},{"Origin":"http://external.invalid"}):
             self.assertEqual(self.http("/api/status",headers=headers)[0],403)
 
+
+    def test_index_warmup_tracks_active_snapshot_and_first_request(self):
+        from threading import Event
+        from time import monotonic, sleep
+
+        entered, release = Event(), Event()
+        def build(chunks, model):
+            entered.set()
+            if not release.wait(3):
+                raise RuntimeError("Test index wait expired")
+        index = self.enter_patch(patch("codearchguard.rag.graph_scoped_retriever._global_index_for_snapshot",
+                                      side_effect=build))
+        self.enter_patch(patch.object(answer, "load_ask_embedder", return_value=object()))
+        readiness = self.ui.ENGINE.readiness
+        readiness.enabled = True
+        entry = self.ui.ENGINE.get_active_entry(refresh=False)
+        readiness.warm_index(entry.chunks)
+        try:
+            self.assertTrue(entered.wait(2))
+            self.assertEqual(self.http("/api/status")[1]["readiness"]["index"]["state"], "running")
+            self.assertTrue(self.ask("Who calls catalog.refresh?")["cold"])
+            self.assertFalse(self.ask("Who calls catalog.refresh?")["cold"])
+        finally:
+            release.set()
+        def wait_done():
+            end = monotonic()+3
+            while readiness.state()[0]["index"]["state"] != "done" and monotonic() < end:
+                sleep(.01)
+            self.assertEqual(readiness.state()[0]["index"]["state"], "done")
+        wait_done()
+        self.http(self.query)
+        self.assertEqual(index.call_count,1)
+        self.http(self.query+"&include_docs=false")
+        wait_done()
+        self.assertEqual(index.call_count,2)
+

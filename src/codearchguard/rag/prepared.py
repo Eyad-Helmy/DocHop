@@ -33,8 +33,12 @@ def repository_fingerprint(root, options=SnapshotOptions()):
         "markdown_top_level_excludes": sorted(TOP_LEVEL_SKIP_DIRS),
         "extra_excludes": sorted(set(options.exclude_dirs)), "max_chars": options.max_chars,
     }
+    if not options.use_jedi:
+        settings["use_jedi"] = False
+    if options.source_roots is not None:
+        settings["explicit_source_roots"] = options.source_roots
     if not options.include_docs:
-        settings['include_docs'] = False
+        settings["include_docs"] = False
     digest = hashlib.sha256(json.dumps(settings, sort_keys=True).encode())
     files = list(iter_python_files(root, options.exclude_dirs))
     if options.include_docs:
