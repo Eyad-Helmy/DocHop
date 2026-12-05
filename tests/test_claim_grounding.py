@@ -1,13 +1,14 @@
 """Regression tests for claim grounding in rag/answer.py.
 
 Natural-language claims that paraphrase the cited code must be accepted.
-Unsupported numbers, units, operators, negations and invented names must not.
+Questionable wording should be flagged. Fabricated or truncated quotes are rejected.
 """
 import json
 
 import pytest
 
-from codearchguard.rag.answer import ABSTENTION, _render_claims, _verify_claim
+from codearchguard.models import CodeGraph, Edge, EdgeKind, Node, NodeKind
+from codearchguard.rag.answer import VERIFICATION_FAILED, _render_claims, _verify_claim
 
 BILLING = '''from shop.models import DiscountedItem
 
@@ -75,26 +76,64 @@ REJECTED = [
 
 @pytest.mark.parametrize("text, excerpts, quotes", ACCEPTED)
 def test_paraphrased_claims_grounded_in_their_quotes_are_accepted(text, excerpts, quotes):
-    _verify_claim(claim(text, quotes), excerpts)
+    assert _verify_claim(claim(text, quotes), excerpts) == []
 
 
 @pytest.mark.parametrize("text, excerpts, quotes", REJECTED)
 def test_unsupported_claims_are_rejected(text, excerpts, quotes):
-    with pytest.raises(ValueError):
-        _verify_claim(claim(text, quotes), excerpts)
+    if quotes["E1"] in {"return price * 0", "return apply_discount(price, 3)"}:
+        with pytest.raises(ValueError):
+            _verify_claim(claim(text, quotes), excerpts)
+    else:
+        assert _verify_claim(claim(text, quotes), excerpts)
 
 
 def test_rejected_claims_are_reported_with_a_reason_and_valid_claims_survive():
     excerpts = {"E1": FIXTURE_BILLING}
     good = claim("apply_discount multiplies the price by 0.9", {"E1": "return price * 0.9"})
-    bad = claim("checkout calls apply_tax", {"E1": "return apply_discount(price)"})
+    bad = claim("checkout calls apply_tax", {"E1": "return apply_tax(price)"})
     rejected = []
     rendered = _render_claims(json.dumps({"claims": [good, bad]}), excerpts, rejected_out=rejected)
     assert "apply_discount multiplies the price by 0.9 [E1]" in rendered
     assert rendered.startswith("Partial answer")
-    assert len(rejected) == 1 and rejected[0]["claim"] == bad and "apply_tax" in rejected[0]["reason"]
+    assert len(rejected) == 1 and rejected[0]["claim"] == bad and "missing" in rejected[0]["reason"]
 
 
-def test_every_claim_rejected_still_abstains():
-    bad = claim("The discount is 50 percent.", {"E1": "def"})
-    assert _render_claims(json.dumps({"claims": [bad]}), {"E1": FIXTURE_BILLING}) == ABSTENTION
+def test_invalid_claim_is_distinct_from_model_abstention():
+    bad = claim("The discount is 50 percent.", {"E1": "return price * 0.5"})
+    metrics = {}
+    assert _render_claims(json.dumps({"claims": [bad]}), {"E1": FIXTURE_BILLING},
+                          metrics=metrics) == VERIFICATION_FAILED
+    assert metrics["status"] == "verification_failed" and metrics["model_claim_count"] == 1
+
+
+def test_paraphrased_quantity_preserved_with_warning():
+    item = claim("The discount reduces the price by 10 percent.", {"E1": "return price * 0.9"})
+    metrics, visible = {}, []
+    rendered = _render_claims(json.dumps({"claims": [item]}), {"E1": FIXTURE_BILLING},
+                             metrics=metrics, claims_out=visible)
+    assert rendered == f"Unverified claim: {item['text']} [E1]"
+    assert metrics["status"] == "unverified"
+    assert visible[0]["warnings"] and metrics["claim_warnings"][0]["claim"] == item
+
+
+def test_docstring_can_use_its_owner_symbol():
+    item = claim("get_flashed_messages returns message strings.", {"E1": "Returns message strings."})
+    excerpts = {"E1": "Returns message strings."}
+    assert _verify_claim(item, excerpts, symbols={"E1": "flask.helpers.get_flashed_messages"}) == []
+
+
+def test_reverse_call_direction_rejected_against_cited_graph():
+    graph = CodeGraph()
+    for method in ("checkout", "apply_discount"):
+        graph.add_node(Node("billing." + method, NodeKind.FUNCTION, method, "billing.py"))
+    graph.add_edge(Edge("billing.checkout", "billing.apply_discount", EdgeKind.CALLS, 6))
+    with pytest.raises(ValueError, match="opposite call direction"):
+        _verify_claim(claim("apply_discount calls checkout.", {"E1": "return apply_discount(price)"}),
+                      {"E1": FIXTURE_BILLING}, symbols={"E1": "billing.checkout"}, graph=graph)
+
+
+def test_reversed_timing_bound_warns():
+    warnings = _verify_claim(claim("Checkout can take at least 200 ms.", {"E1": "within 200 ms"}),
+                             {"E1": ADR})
+    assert any("opposite direction" in reason for reason in warnings)

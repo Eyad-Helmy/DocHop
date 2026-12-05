@@ -29,7 +29,10 @@ def symbols():
     ("shop.price", "Which tests cover it?", ("graph", "tests", "shop.price")),
     (None, "How does checkout work?", ("hybrid", "explain", "shop.checkout")),
     (None, "How does checkout compute its result?", ("hybrid", "explain", "shop.checkout")),
-    ("shop.price", "Who calls this and why?", ("hybrid", None, "shop.price")),
+    ("shop.price", "Who calls this and why?", ("hybrid", "callers", "shop.price")),
+    (None, "What does checkout hand back, and what code creates it?", ("hybrid", "explain", "shop.checkout")),
+    (None, "What do I get from price if I leave the settings alone?", ("hybrid", "explain", "shop.price")),
+    (None, "How are price and tax related?", ("vector", None, None)),
     ("shop.price", "Explain the impact of changing the rounding rule.", ("hybrid", None, "shop.price")),
 ])
 def test_route_selection(symbol, question, expected, symbols):
@@ -56,6 +59,53 @@ def test_impact_and_why_requests_only_a_scoped_explanation(question, symbols):
     route = plan_query(None, question, symbols)
     assert (route.name, route.operation, route.symbol) == ("hybrid", "impact", "shop.price")
     assert route.explanation == "Why could changing shop.price affect its dependents?"
+
+
+def test_compound_caller_question_keeps_the_follow_up(symbols):
+    route = plan_query(None, "Who calls price and what does it return?", symbols)
+    assert (route.name, route.operation, route.symbol) == ("hybrid", "callers", "shop.price")
+    assert route.explanation == "what does it return?"
+
+
+def test_edit_context_keeps_structural_tests_and_adr_question(symbols):
+    route = plan_query(None, "I'm editing shop.price. Which tests should I run, and what timing limit does the ADR set?", symbols)
+    assert (route.name, route.operation, route.symbol) == ("hybrid", "impact", "shop.price")
+    assert route.explanation == "what timing limit does the ADR set?"
+
+
+def test_generic_question_uses_explicit_symbol_or_falls_back_on_ambiguity(symbols):
+    symbols.add_node(Node("other.price", NodeKind.FUNCTION, "price", "other.py"))
+    for identifier in ("get_flashed_messages", "get", "options", "flash", "session"):
+        symbols.add_node(Node("app." + identifier, NodeKind.FUNCTION, identifier, "app.py"))
+    symbols.add_node(Node("tests.test", NodeKind.FUNCTION, "test", "tests.py"))
+    assert plan_query(None, "What do I get from price?", symbols).name == "vector"
+    assert plan_query(None, "What do I get from `shop.price()` when I need to test tax?", symbols).symbol == "shop.price"
+    assert plan_query(None, "What should we test before release?", symbols).name == "vector"
+    assert plan_query(None, "What do I get from get_flashed_messages if I leave both options at defaults?",
+                      symbols).symbol == "app.get_flashed_messages"
+    assert plan_query(None, "Which session entry does flash write, and which helper removes it?",
+                      symbols).symbol == "app.flash"
+
+
+def test_ask_constructor_and_compound_caller_use_structural_evidence(tmp_path, monkeypatch):
+    from codearchguard.rag import answer
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "cache"))
+    monkeypatch.delenv("CAG_NEO4J_URI", raising=False)
+    (tmp_path / "shop.py").write_text(
+        "class Item: pass\ndef checkout(): return Item()\n", encoding="utf-8")
+    provider = Mock(side_effect=ValueError("No test provider"))
+    monkeypatch.setattr(answer, "configured_model", provider)
+    details = {}
+    direct = answer.ask_repository(tmp_path, None, "Where do we instantiate shop.Item?", details=details)
+    assert details["operation"] == "callers" and details["route"] == "graph"
+    assert "shop.checkout (shop.py:2) constructs shop.Item" in direct
+    provider.assert_not_called()
+    compound = answer.ask_repository(tmp_path, None, "Who calls Item? What does it return?", details=details)
+    assert details["status"] == "partial" and details["route"] == "hybrid"
+    assert any(source["symbol"] == "shop.checkout" for source in details["sources"])
+    assert direct in compound and "Explanation unavailable" in compound
 
 
 def test_cli_short_name_and_ambiguity(tmp_path, monkeypatch, capsys):

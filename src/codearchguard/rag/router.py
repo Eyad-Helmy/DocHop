@@ -21,7 +21,8 @@ class QueryClarification(ValueError):
 _STRUCTURAL = (
     ("callers", r"(?:who|what) (?:directly )?calls (.+)"),
     ("callers", r"(?:show (?:me )?(?:the )?)?(?:direct )?callers (?:of|for) (.+)"),
-    ("callers", r"where is (.+) called"),
+    ("callers", r"where is (.+) (?:called|instantiated|constructed)"),
+    ("callers", r"where (?:do (?:i|we)|does the code) (?:instantiate|construct|call) (.+)"),
     ("callees", r"(?:who|what) does (.+?) (?:directly )?call"),
     ("callees", r"(?:show (?:me )?(?:the )?)?(?:direct )?callees (?:of|for) (.+)"),
     ("impact", r"(?:what is the blast radius of|show (?:the )?impact of) (.+)"),
@@ -40,10 +41,14 @@ _REASONS = {
     "explain": "Explanation uses the symbol and its downstream dependencies.",
 }
 _CONTEXT = {"", "it", "this", "this function", "this method", "this symbol"}
-_IMPACT_CLAUSE = re.compile(
-    r"(?:[,?]\s*(?:and\s+)?|\s+and\s+)(?=why\b|which tests\b|what (?:does|do) (?:the )?adrs?\b)",
+_FOLLOW_UP = re.compile(
+    r"(?:[.?!,]\s+(?:and\s+)?|\s+and\s+)(?=(?:why|what|which|how|where|who|when)\b)",
     re.IGNORECASE,
 )
+_CHANGE_CONTEXT = re.compile(r"(?:i(?:'m| am)|we(?:'re| are)) (?:editing|changing|modifying) (.+)", re.IGNORECASE)
+_TEST_FOLLOW_UP = re.compile(r"(?:which|what)\b.*\btests?\b.*\b(?:run|rerun)\b", re.IGNORECASE)
+_MENTION = re.compile(r"`?([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)(?:\(\))?`?")
+_GENERIC_NAMES = {"app", "code", "function", "method", "module", "test", "tests"}
 
 
 def is_explanation(question: str) -> bool:
@@ -54,31 +59,39 @@ def is_explanation(question: str) -> bool:
 def plan_query(symbol: str | None, question: str, graph: CodeGraph) -> QueryRoute:
     text = question.strip().rstrip("?!.,").rstrip()
     text = re.sub(r"^what breaks and why (if .+)$", r"what breaks \1 and why", text, flags=re.IGNORECASE)
-    clauses = _IMPACT_CLAUSE.split(text)
-    for operation, pattern in _STRUCTURAL:
-        match = re.fullmatch(pattern, clauses[0] if operation == "impact" else text, re.IGNORECASE)
-        if not match:
-            continue
-        if operation in {"callers", "callees"} and re.search(r"\band why\b", match[1], re.IGNORECASE):
-            break
+    first, *follow_ups = _FOLLOW_UP.split(text)
+    structural = next(((kind, match) for kind, pattern in _STRUCTURAL
+                       if (match := re.fullmatch(pattern, first, re.IGNORECASE))), None)
+    if structural is None and follow_ups:
+        change = _CHANGE_CONTEXT.fullmatch(first)
+        if change and _candidates(_clean_name(change[1]), graph):
+            structural = "impact", change
+    if structural:
+        operation, match = structural
         target = _target(match[1] or "", symbol, graph)
         explanation = []
-        if operation == "impact":
-            for clause in clauses[1:]:
-                tests = next((match for kind, test_pattern in _STRUCTURAL if kind == "tests"
-                              and (match := re.fullmatch(test_pattern, clause, re.IGNORECASE))), None)
-                if tests:
-                    _target(tests[1] or "", target, graph)
-                else:
-                    explanation.append(f"Why could changing {target} affect its dependents?"
-                                       if clause.lower() == "why" else clause + "?")
+        for clause in follow_ups:
+            tests = next((test for kind, pattern in _STRUCTURAL if kind == "tests"
+                          and (test := re.fullmatch(pattern, clause, re.IGNORECASE))), None)
+            if operation == "impact" and tests:
+                _target(tests[1] or "", target, graph)
+                continue
+            if operation == "impact" and _TEST_FOLLOW_UP.fullmatch(clause):
+                # Keep the qualifier if it names a different code symbol.
+                mentioned = _mentioned_symbols(clause, graph)
+                if mentioned <= {target}:
+                    continue
+            if clause.lower() == "why":
+                clause = (f"Why could changing {target} affect its dependents" if operation == "impact"
+                          else f"Why are these {operation} associated with {target}")
+            explanation.append(clause.rstrip("?") + "?")
         if explanation:
-            return QueryRoute("hybrid", "The graph supplies impact and tests before a scoped explanation.",
+            return QueryRoute("hybrid", "The graph answers the structural part before a scoped explanation.",
                               target, operation, " ".join(explanation))
         return QueryRoute("graph", _REASONS[operation], target, operation)
 
     work = re.fullmatch(r"how does (.+?) work", text, re.IGNORECASE)
-    action = re.match(r"""how does ([\w.`'"]+)(?:\(\))? \w+""", text, re.IGNORECASE)
+    action = re.search(r"""\bdoes ([\w.`'"]+)(?:\(\))? \w+""", text, re.IGNORECASE)
     explain = re.fullmatch(r"""explain ([\w.`'"]+)(?:\(\))?""", text, re.IGNORECASE)
     match = work or explain or action
     if match:
@@ -94,7 +107,33 @@ def plan_query(symbol: str | None, question: str, graph: CodeGraph) -> QueryRout
         if is_explanation(question):
             return QueryRoute("hybrid", _REASONS["explain"], target, "explain")
         return QueryRoute("hybrid", "The selected symbol defines the graph scope for ranked evidence.", target)
+    mentioned = _mentioned_symbols(text, graph)
+    if len(mentioned) == 1:
+        return QueryRoute("hybrid", _REASONS["explain"], next(iter(mentioned)), "explain")
     return QueryRoute("vector", "A repository-wide question searches all indexed excerpts.", None)
+
+
+def follow_up_question(question: str) -> str | None:
+    _, *follow_ups = _FOLLOW_UP.split(question.strip())
+    return " ".join(follow_ups) or None
+
+
+def _mentioned_symbols(text: str, graph: CodeGraph) -> set[str]:
+    """Prefer qualified and code-like identifiers over ordinary words."""
+    explicit, identifiers, plain = set(), set(), set()
+    for mention in _MENTION.finditer(text):
+        name = mention[1]
+        marked = "." in name or mention[0] != name
+        if not marked and (len(name) < 2 or name.casefold() in _GENERIC_NAMES):
+            continue
+        candidates = _candidates(name, graph)
+        if marked:
+            explicit.update(candidates)
+        elif "_" in name or re.search(r"[a-z][A-Z]", name):
+            identifiers.update(candidates)
+        else:
+            plain.update(node for node in candidates if graph.nodes[node].kind in {NodeKind.FUNCTION, NodeKind.CLASS})
+    return explicit or identifiers or plain
 
 
 def resolve_symbol(symbol: str, graph: CodeGraph) -> str:

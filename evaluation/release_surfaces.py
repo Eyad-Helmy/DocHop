@@ -113,11 +113,14 @@ def retrieval_ablation(repos, cases, *, model=None):
                         metrics, claims = {}, []
                         started = perf_counter()
                         try:
-                            answer = generate_answer(result, model, claims_out=claims, metrics=metrics)
+                            answer = generate_answer(result, model, claims_out=claims, metrics=metrics, graph=graph)
                         except InvalidAnswerError as error:
                             answer = str(error)
                         arms[mode].update(answer=answer, claims=claims, sources=sources,
-                                          status=metrics["status"], provider_calls=metrics.get("provider_calls", []),
+                                          status=metrics["status"], raw_model_output=metrics.get("raw_answer"),
+                                          rejected_claims=metrics.get("rejected_claims", []),
+                                          claim_warnings=metrics.get("claim_warnings", []),
+                                          provider_calls=metrics.get("provider_calls", []),
                                           generation_ms=round((perf_counter() - started) * 1000, 2))
             check_snapshot(repos[name], graph)
             results.append(dict(case=case["id"], arms=arms))

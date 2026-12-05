@@ -2267,6 +2267,8 @@ INDEX_HTML = r"""<!DOCTYPE html>
       answered: 'Answered',
       partial: 'Partial answer',
       abstained: 'Insufficient evidence',
+      unverified: 'Claims need review',
+      verification_failed: 'Claims failed verification',
       no_evidence: 'No verified evidence',
       no_callers: 'No callers found',
       no_callees: 'No callees found',
@@ -2285,8 +2287,13 @@ INDEX_HTML = r"""<!DOCTYPE html>
       button.disabled = true;
       output.textContent = 'Searching repository…';
       sources.replaceChildren();
+      const coldStartNotice = setTimeout(() => {
+        if (repo === REPO_DATA && !REPO_LOADING) {
+          output.textContent = 'Still searching. The first ranked question may need to build the repository index.';
+        }
+      }, 5000);
       try {
-        const response = await fetch('/api/ask', {method:'POST', signal:AbortSignal.timeout(90000),
+        const response = await fetch('/api/ask', {method:'POST', signal:AbortSignal.timeout(300000),
           headers:{'Content-Type':'application/json'},
           body:JSON.stringify({question, symbol:document.getElementById('askSymbol').value,
                                repo:repo.repo_path})});
@@ -2310,15 +2317,19 @@ INDEX_HTML = r"""<!DOCTYPE html>
           const block = document.createElement('details');
           const label = document.createElement('summary');
           const lines = item.start === item.end ? item.start : item.start + '-' + item.end;
-          label.textContent = '[' + item.id + '] ' + item.file + ':' + lines;
+          label.textContent = '[' + item.id + '] ' + item.file + ':' + lines +
+            (item.selection === 'supplemental' ? ' (outside graph scope)' : '');
           const excerpt = document.createElement('pre');
           excerpt.textContent = item.excerpt;
           block.append(label, excerpt);
           sources.append(block);
         }
       } catch (e) { if (repo.repo_path === REPO_DATA.repo_path) output.textContent =
-        e.name === 'TimeoutError' ? 'Ask exceeded 90 seconds. The browser stopped waiting.' : e.message; }
-      finally { button.disabled = REPO_LOADING; }
+        e.name === 'TimeoutError' ? 'The browser stopped waiting after five minutes. Try asking again.' : e.message; }
+      finally {
+        clearTimeout(coldStartNotice);
+        button.disabled = REPO_LOADING;
+      }
     }
 
     async function compareAnswers() {

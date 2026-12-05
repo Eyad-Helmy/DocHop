@@ -25,6 +25,7 @@ class GraphScopedRetrievalResult:
     total_chunk_count: int
     results: list[NodeWithScore]
     shared_state_chunk_id: str | None = None
+    supplemental_chunk_ids: frozenset[str] = frozenset()
 
 
 def _chunk_mentions_blast_symbol(text: str, blast_symbols: set[str]) -> bool:
@@ -190,6 +191,18 @@ def retrieve_global(query: str, chunks: list[Chunk], embedder: LlamaBGEEmbedder,
     return GlobalRetrievalResult(query, retriever.retrieve(query))
 
 
+def _supplemental_hits(query: str | None, chunks: list[Chunk], excluded: set[str], limit: int):
+    if not query or limit < 1:
+        return []
+    candidates = [chunk for chunk in chunks if chunk.id not in excluded]
+    if not candidates:
+        return []
+    from codearchguard.rag.llama_bm25_retriever import build_bm25_retriever
+
+    retriever = build_bm25_retriever(chunks=candidates, similarity_top_k=min(limit, len(candidates)))
+    return [hit for hit in retriever.retrieve(query) if hit.score is not None and hit.score > 0][:limit]
+
+
 def retrieve_graph_scoped(
     query: str,
     start_symbol: str,
@@ -202,6 +215,7 @@ def retrieve_graph_scoped(
     *,
     cache_embeddings: bool = False,
     scope: set[str] | None = None,
+    supplemental_query: str | None = None,
 ) -> GraphScopedRetrievalResult:
     """
     Run Hybrid (BGE Vector + BM25 Reciprocal Rank Fusion) retrieval restricted
@@ -218,14 +232,18 @@ def retrieve_graph_scoped(
         scope=scope,
     )
 
+    # Use at most two existing slots and keep room for the main question.
+    supplemental_budget = min(2, max(1, similarity_top_k // 3), similarity_top_k)
     if not scoped_chunks:
+        supplemental = _supplemental_hits(supplemental_query, chunks, set(), supplemental_budget)
         return GraphScopedRetrievalResult(
             target_symbol=start_symbol,
             query=query,
             blast_radius_symbols=blast_symbols,
             scoped_chunk_count=0,
             total_chunk_count=len(chunks),
-            results=[],
+            results=supplemental,
+            supplemental_chunk_ids=frozenset(hit.node.node_id for hit in supplemental),
         )
 
     effective_top_k = min(similarity_top_k, len(scoped_chunks))
@@ -262,6 +280,18 @@ def retrieve_graph_scoped(
             results = results[:similarity_top_k - 1] + extra
             shared_state_chunk_id = extra[0].node.node_id
 
+    supplemental = []
+    if supplemental_query:
+        shared = [hit for hit in results if hit.node.node_id == shared_state_chunk_id]
+        scoped_results = [hit for hit in results if hit.node.node_id != shared_state_chunk_id]
+        excluded = {chunk.id for chunk in scoped_chunks}
+        excluded.update(hit.node.node_id for hit in shared)
+        available = similarity_top_k - len(shared) - bool(scoped_results)
+        supplemental = _supplemental_hits(supplemental_query, chunks, excluded,
+                                          min(supplemental_budget, available))
+        scoped_limit = similarity_top_k - len(shared) - len(supplemental)
+        results = scoped_results[:scoped_limit] + shared + supplemental
+
     return GraphScopedRetrievalResult(
         target_symbol=start_symbol,
         query=query,
@@ -270,4 +300,5 @@ def retrieve_graph_scoped(
         total_chunk_count=len(chunks),
         results=results,
         shared_state_chunk_id=shared_state_chunk_id,
+        supplemental_chunk_ids=frozenset(hit.node.node_id for hit in supplemental),
     )

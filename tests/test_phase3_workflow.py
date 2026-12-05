@@ -61,7 +61,7 @@ def test_evidence_validation_and_snapshot_change(tmp_path, monkeypatch):
 
 def test_wrong_quote_fails_even_with_real_evidence_id():
     claim = {"text": "Returns 99.", "evidence_ids": ["E1"], "quotes": {"E1": "return 99"}}
-    assert _render_claims(json.dumps({"claims": [claim]}), {"E1": "return 42"}) == ABSTENTION
+    assert _render_claims(json.dumps({"claims": [claim]}), {"E1": "return 42"}).startswith("Answer withheld")
 
 
 def test_selected_ask_keeps_complementary_shared_state_access(tmp_path, monkeypatch):
@@ -72,7 +72,7 @@ def test_selected_ask_keeps_complementary_shared_state_access(tmp_path, monkeypa
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "cache"))
     monkeypatch.setenv("CAG_NEO4J_URI", "")
     monkeypatch.setattr(answer, "configured_model", lambda: "fixture")
-    def generate_explanation(*_, claims_out, metrics):
+    def generate_explanation(*_, claims_out, metrics, graph):
         metrics["status"] = "answered"
         return "Fixture explanation"
 
@@ -118,7 +118,7 @@ def test_browser_question_uses_shared_router(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(ui.ENGINE, "try_get_bge_embedder", preview_model)
     monkeypatch.setattr(comparison, "LlamaBGEEmbedder", lambda: embedder)
     monkeypatch.setattr(comparison, "configured_model", lambda: "fixture")
-    def generate_comparison(*_, claims_out, metrics):
+    def generate_comparison(*_, claims_out, metrics, graph):
         metrics["status"] = "answered"
         return "fixture answer"
 

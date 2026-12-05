@@ -13,7 +13,11 @@ def check_snapshot(repo, graph):
 
 def selection_metadata(result, hit):
     shared_state = getattr(result, "shared_state_chunk_id", None)
-    return {"selection": "shared_state"} if shared_state and hit.node.node_id == shared_state else {}
+    if shared_state and hit.node.node_id == shared_state:
+        return {"selection": "shared_state"}
+    if hit.node.node_id in getattr(result, "supplemental_chunk_ids", ()):
+        return {"selection": "supplemental"}
+    return {}
 
 
 def verify_hits(repo, graph, chunks, result):
@@ -39,7 +43,8 @@ def verify_hits(repo, graph, chunks, result):
             continue
         if scope is not None and chunk.owner_symbol_id not in scope:
             if not ((chunk.source_type == "markdown" and _chunk_mentions_blast_symbol(chunk.text, scope))
-                    or (chunk.source_type == "code" and selection_metadata(result, hit))):
+                    or (chunk.source_type == "code" and hit.node.node_id == getattr(result, "shared_state_chunk_id", None))
+                    or hit.node.node_id in getattr(result, "supplemental_chunk_ids", ())):
                 continue
         path = (repo / chunk.source_file).resolve()
         if not path.is_relative_to(repo):

@@ -126,10 +126,13 @@ def test_question_only_keeps_usage_and_evidence_from_a_rejected_answer(tmp_path,
 
     report = evaluate_ask(tmp_path, questions, live=True)
     rejected, abstained = report["cases"]
-    assert rejected["status"] == "abstained" and ABSTENTION in rejected["answer"]
+    assert rejected["status"] == "verification_failed" and "Answer withheld" in rejected["answer"]
     assert rejected["evidence"] and rejected["error"] is None and rejected["claims"] == []
+    assert rejected["model_claim_count"] == 1 and rejected["rejected_claims"]
+    assert rejected["verified_hits"] == len(rejected["evidence"]) <= rejected["retrieved_hits"]
+    assert json.loads(rejected["raw_model_output"])["claims"][0]["text"] == "Unsupported claim"
     assert rejected["warm_retrieval_ms"] is None and abstained["warm_retrieval_ms"] >= 0
-    assert abstained["status"] == "abstained"
+    assert abstained["status"] == "abstained" and abstained["model_claim_count"] == 0
     assert rejected["route"] == "hybrid" and rejected["resolved_symbol"] == "billing.checkout"
     assert abstained["route"] == "vector" and abstained["resolved_symbol"] is None
     for case in report["cases"]:
@@ -138,7 +141,7 @@ def test_question_only_keeps_usage_and_evidence_from_a_rejected_answer(tmp_path,
         assert call["usage"]["input_tokens"] == 100 and call["usage"]["billed_tokens"] is None
 
 
-@pytest.mark.parametrize("status", ["answered", "partial", "abstained", "provider_error"])
+@pytest.mark.parametrize("status", ["answered", "partial", "abstained", "unverified", "verification_failed", "provider_error"])
 def test_verified_ranked_outcomes_in_ask_compare_and_evaluation(tmp_path, monkeypatch, capsys, status, browser_ask):
     from llama_index.core.embeddings import MockEmbedding
     from codearchguard.cli import main as cli_main
@@ -167,9 +170,10 @@ def test_verified_ranked_outcomes_in_ask_compare_and_evaluation(tmp_path, monkey
         if status == "provider_error":
             raise asyncio.TimeoutError
         good = dict(text=supported_text, evidence_ids=[ref], quotes={ref: quote})
-        bad = dict(text=rejected_text, evidence_ids=[ref], quotes={ref: "def"})
-        assert "def" in source["text"]
-        claims = {"answered": [good], "partial": [bad, good], "abstained": [bad]}[status]
+        bad = dict(text=rejected_text, evidence_ids=[ref], quotes={ref: "return price * 0.5"})
+        uncertain = dict(text="Returns 90 percent of the price.", evidence_ids=[ref], quotes={ref: quote})
+        claims = {"answered": [good], "partial": [bad, good], "abstained": [],
+                  "unverified": [uncertain], "verification_failed": [bad]}[status]
         return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps({"claims": claims})))])
 
     monkeypatch.setattr(answer, "_openrouter_answer", provider)
@@ -195,12 +199,17 @@ def test_verified_ranked_outcomes_in_ask_compare_and_evaluation(tmp_path, monkey
             [claim] = outcome["claims"]
             assert claim["text"] == supported_text and claim["evidence_ids"] == [ref]
             assert f"{supported_text} [{ref}]" in outcome["answer"]
+        elif status == "unverified":
+            [claim] = outcome["claims"]
+            assert claim["warnings"] and "Unverified claim:" in outcome["answer"]
         else:
             assert outcome["claims"] == [] and supported_text not in outcome["answer"]
         if status == "partial":
             assert outcome["answer"].startswith(PARTIAL_ANSWER)
         elif status == "abstained":
             assert outcome["answer"].startswith(ABSTENTION)
+        elif status == "verification_failed":
+            assert "Answer withheld" in outcome["answer"]
         elif status == "provider_error":
             assert "exceeded the request deadline" in outcome["answer"]
         if index:
@@ -307,7 +316,7 @@ def test_matched_comparison(tmp_path, monkeypatch, retrieval_only):
         r.target_symbol = target
         r.blast_radius_symbols = {target}
         return r
-    def generate(r, provider, *, claims_out, metrics):
+    def generate(r, provider, *, claims_out, metrics, graph):
         assert r.target_symbol == "shop.price" and provider == "test-provider"
         if hasattr(r, "blast_radius_symbols"):
             raise InvalidAnswerError("Answer withheld: invalid quote")

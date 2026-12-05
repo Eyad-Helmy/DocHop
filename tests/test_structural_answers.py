@@ -169,7 +169,7 @@ def test_checkout_explanation_receives_both_callees(tmp_path, monkeypatch):
         model_name="fixture", model=embedding, embed_documents=embedding.get_text_embedding_batch,
     ))
 
-    def inspect_excerpts(result, model, *, claims_out, metrics):
+    def inspect_excerpts(result, model, *, claims_out, metrics, graph):
         owners = {hit.node.metadata["owner_symbol_id"] for hit in result.results}
         assert {"shop.billing.checkout", "shop.billing.make_item", "shop.billing.helper"} <= owners
         assert "shop.billing.calculate_total" not in owners

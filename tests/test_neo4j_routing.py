@@ -144,7 +144,7 @@ def test_hybrid_uses_saved_scope_for_search_and_evidence(tmp_path, monkeypatch):
     model = MockEmbedding(embed_dim=3)
     monkeypatch.setattr(llama_embedder, "LlamaBGEEmbedder", lambda: SimpleNamespace(
         model=model, model_name="fixture", embed_documents=model.get_text_embedding_batch))
-    def check_result(result, _model, *, claims_out, metrics):
+    def check_result(result, _model, *, claims_out, metrics, graph):
         assert {hit.node.metadata["owner_symbol_id"] for hit in result.results} == {"shop.price"}
         assert result.blast_radius_symbols == {"shop.price"}
         metrics["status"] = "answered"

@@ -19,9 +19,9 @@ from codearchguard.analysis.dependencies import (
 )
 from codearchguard.analysis.source import physical_lines, read_source
 from codearchguard.analysis.test_selection import DYNAMIC_COVERAGE_WARNING, format_pytest_instruction, targeted_tests
-from codearchguard.models import CodeGraph, IMPACT_EDGES, NodeKind, SnapshotOptions
+from codearchguard.models import CodeGraph, IMPACT_EDGES, INVOCATION_EDGES, NodeKind, SnapshotOptions
 from codearchguard.rag.evidence import check_snapshot, selection_metadata
-from codearchguard.rag.router import QueryRoute, plan_query
+from codearchguard.rag.router import QueryClarification, QueryRoute, follow_up_question, plan_query, resolve_symbol
 
 if TYPE_CHECKING:
     from codearchguard.rag.document import Chunk
@@ -31,6 +31,7 @@ if TYPE_CHECKING:
 ABSTENTION = "Insufficient repository evidence."
 NO_EVIDENCE = "No repository evidence was found for this question."
 PARTIAL_ANSWER = "Partial answer. Some claims lacked verified support."
+VERIFICATION_FAILED = "Answer withheld. The model returned claims that failed verification."
 
 
 EXCERPT_LIMIT = 2500
@@ -175,14 +176,32 @@ def _code_names(text: str) -> set[str]:
     return names
 
 
-def _verify_claim(claim, excerpts: dict[str, str]) -> None:
-    """Raise ValueError unless the claim is grounded in the excerpts it cites.
+_DIRECT_CALL = re.compile(rf"^`?({_IDENTIFIER.pattern})`? (?:directly )?calls `?({_IDENTIFIER.pattern})`?(?:\(\))?\.?$")
 
-    Hard checks: valid evidence IDs, verbatim quotes, whole numbers, matching
-    quantities and operators, and negation. Code names in the claim must occur
-    in the cited excerpts. Ordinary English words are not required to occur in
-    the source, so a faithful paraphrase ("calls", "creates") is accepted.
-    """
+
+_UPPER_BOUND = re.compile(r"\b(?:within|at most|no more than)\b", re.IGNORECASE)
+_LOWER_BOUND = re.compile(r"\b(?:at least|no less than)\b", re.IGNORECASE)
+
+
+def _verify_call_direction(text: str, owners: set[str], graph: CodeGraph | None) -> None:
+    match = _DIRECT_CALL.fullmatch(text.strip())
+    if graph is None or match is None:
+        return
+    try:
+        caller, callee = (resolve_symbol(name, graph) for name in match.groups())
+    except QueryClarification:
+        return
+    if caller == callee or callee not in owners:
+        return
+    directions = {(edge.src, edge.dst) for edge in graph.edges
+                  if edge.kind in INVOCATION_EDGES and {edge.src, edge.dst} == {caller, callee}}
+    if directions == {(callee, caller)}:
+        raise ValueError("The cited call graph records the opposite call direction.")
+
+
+def _verify_claim(claim, excerpts: dict[str, str], *, symbols: dict[str, str] | None = None,
+                  graph: CodeGraph | None = None) -> list[str]:
+    """Validate citation provenance and report wording that needs review."""
     text = claim.get("text") if isinstance(claim, dict) else None
     refs = claim.get("evidence_ids") if isinstance(claim, dict) else None
     if not isinstance(text, str) or not text.strip() or len(text.strip().splitlines()) != 1 or _CITATION.search(text):
@@ -201,6 +220,7 @@ def _verify_claim(claim, excerpts: dict[str, str]) -> None:
     supported_quantities = set()
     supported_operators = set()
     quote_negated = False
+    warnings = []
     for ref, quote in quotes.items():
         if not isinstance(quote, str) or not quote.strip():
             raise ValueError("A supporting quote was missing from its cited excerpt.")
@@ -216,56 +236,70 @@ def _verify_claim(claim, excerpts: dict[str, str]) -> None:
             raise ValueError("A supporting quote cuts off a number or its unit.")
         quote_quantities = _quantities(quote)
         if not (_subwords(quote) & claim_words or quote_quantities & quantities):
-            raise ValueError("A cited quote does not support the claim.")
-        context_terms = _claim_terms(_quote_context(excerpt, start, end))
+            warnings.append(f"{ref} has little wording in common with the claim.")
+        context = _quote_context(excerpt, start, end)
+        if ((_LOWER_BOUND.search(text) and _UPPER_BOUND.search(context))
+                or (_UPPER_BOUND.search(text) and _LOWER_BOUND.search(context))):
+            warnings.append(f"{ref} describes the bound in the opposite direction.")
+        context_terms = _claim_terms(context)
         negations = context_terms & _NEGATION_TERMS
         if negations - terms:
-            raise ValueError("A cited quote contains a negation missing from the claim.")
+            warnings.append(f"{ref} contains a negation missing from the claim.")
         quote_negated = quote_negated or bool(negations)
         supported_quantities.update(quote_quantities)
         supported_operators.update(_operators(quote))
 
     if terms & _NEGATION_TERMS and not quote_negated:
-        raise ValueError("The claim is negated but its cited quotes are not.")
+        warnings.append("The claim is negated but its cited quotes are not.")
     if quantities - supported_quantities:
-        raise ValueError("The claim states a number or unit that its quotes do not contain.")
+        warnings.append("The claim states a number or unit that its quotes do not contain.")
     if _claim_operators(text) - supported_operators:
-        raise ValueError("The cited arithmetic does not match the claim.")
-    cited = "\n".join(excerpts[ref] for ref in refs)
+        warnings.append("The cited arithmetic does not match the claim.")
+    owners = {symbols[ref] for ref in refs if symbols and ref in symbols}
+    _verify_call_direction(text, owners, graph)
+    cited = "\n".join([*(excerpts[ref] for ref in refs), *sorted(owners)])
     for name in sorted(_code_names(text)):
         if not re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", cited):
-            raise ValueError(f"The claim names {name}, which its cited excerpts do not contain.")
+            warnings.append(f"The cited text and symbols do not contain {name}.")
+    return warnings
 
 
 def _render_claims(answer: str, excerpts: dict[str, str], *, claims_out: list | None = None,
-                   metrics: dict | None = None, rejected_out: list | None = None) -> str:
+                   metrics: dict | None = None, rejected_out: list | None = None,
+                   symbols: dict[str, str] | None = None, graph: CodeGraph | None = None) -> str:
     payload = json.loads(answer)
     claims = payload.get("claims") if isinstance(payload, dict) else None
     if not isinstance(claims, list):
         raise ValueError("Expected a claims array.")
     accepted = []
+    claim_warnings = []
+    if metrics is not None:
+        metrics.update(model_claim_count=len(claims), claim_warnings=claim_warnings)
     for claim in claims:
         try:
-            _verify_claim(claim, excerpts)
+            warnings = _verify_claim(claim, excerpts, symbols=symbols, graph=graph)
         except ValueError as error:
             if rejected_out is not None:
                 rejected_out.append({"claim": claim, "reason": str(error)})
             continue
-        accepted.append(claim)
+        if warnings:
+            claim_warnings.append({"claim": claim, "reasons": warnings})
+        accepted.append((claim, warnings))
     if claims_out is not None:
-        claims_out.extend(accepted)
+        claims_out.extend(dict(claim, warnings=warnings) if warnings else claim for claim, warnings in accepted)
     if not accepted:
         if metrics is not None:
-            metrics["status"] = "abstained"
-        return ABSTENTION
+            metrics["status"] = "verification_failed" if claims else "abstained"
+        return VERIFICATION_FAILED if claims else ABSTENTION
 
     partial = len(accepted) != len(claims)
     if metrics is not None:
-        metrics["status"] = "partial" if partial else "answered"
+        metrics["status"] = "partial" if partial else "unverified" if claim_warnings else "answered"
     lines = [PARTIAL_ANSWER] if partial else []
-    for claim in accepted:
+    for claim, warnings in accepted:
         citations = " ".join(f"[{ref}]" for ref in dict.fromkeys(claim["evidence_ids"]))
-        lines.append(f"{claim['text'].strip()} {citations}")
+        prefix = "Unverified claim: " if warnings else ""
+        lines.append(f"{prefix}{claim['text'].strip()} {citations}")
     return "\n".join(lines)
 
 
@@ -314,10 +348,11 @@ async def _openrouter_answer(model, messages):
 
 
 def generate_answer(result: GraphScopedRetrievalResult | GlobalRetrievalResult, model: str,
-                    *, claims_out: list | None = None, metrics: dict | None = None) -> str:
+                    *, claims_out: list | None = None, metrics: dict | None = None,
+                    graph: CodeGraph | None = None) -> str:
     if not result.results:
         if metrics is not None:
-            metrics["status"] = "abstained"
+            metrics["status"] = "no_evidence"
         return NO_EVIDENCE
 
     excerpts = []
@@ -390,7 +425,9 @@ def generate_answer(result: GraphScopedRetrievalResult | GlobalRetrievalResult, 
         metrics["rejected_claims"] = rejected
     try:
         by_id = {item["id"]: item["text"] for item in excerpts}
-        answer = _render_claims(answer, by_id, claims_out=claims_out, metrics=metrics, rejected_out=rejected)
+        symbols = {item["id"]: item["symbol"] for item in excerpts}
+        answer = _render_claims(answer, by_id, claims_out=claims_out, metrics=metrics,
+                                rejected_out=rejected, symbols=symbols, graph=graph)
     except ValueError:
         if metrics is not None:
             metrics["status"] = "invalid_answer"
@@ -430,6 +467,10 @@ def _structural_answer(repo, graph, route, neo4j_uri, details, metrics):
             lookup = direct_callers if operation == "callers" else direct_callees
             sites = (_saved_graph_query(neo4j_uri, graph, symbol, operation) if neo4j_uri
                      else lookup(graph, symbol))
+            if route.explanation:
+                impacted = (_saved_graph_query(neo4j_uri, graph, symbol, "explain") if neo4j_uri
+                            else compute_explanation_scope(graph, symbol))
+                impacted.update(other for other, _ in sites)
             evidence = [(other, graph.nodes[other if operation == "callers" else symbol].file, line)
                         for other, line in sites]
             locations = [f"{other} ({file}:{line})" for other, file, line in evidence]
@@ -603,7 +644,7 @@ def _ranked_answer(repo, graph, chunks, question, route, scope, neo4j_uri, top_k
                    *, reuse_global_index=False):
     if route.name == "vector" and not chunks:
         check_snapshot(repo, graph)
-        metrics["status"] = "abstained"
+        metrics["status"] = "no_evidence"
         return NO_EVIDENCE
     model = configured_model()
 
@@ -626,6 +667,8 @@ def _ranked_answer(repo, graph, chunks, question, route, scope, neo4j_uri, top_k
             options["scope"] = _saved_graph_query(neo4j_uri, graph, symbol, route.operation or "impact")
         elif route.operation == "explain":
             options["scope"] = compute_explanation_scope(graph, symbol)
+        if supplemental_query := route.explanation or follow_up_question(question):
+            options["supplemental_query"] = supplemental_query
         embedder = load_ask_embedder(metrics)
         with _measure(metrics, "retrieval"):
             result = retrieve_graph_scoped(question, symbol, graph, chunks, embedder,
@@ -633,15 +676,17 @@ def _ranked_answer(repo, graph, chunks, question, route, scope, neo4j_uri, top_k
     metrics.update(retrieval_completed=True, embedding_model=embedder.model_name)
     from codearchguard.rag.evidence import verify_hits
 
+    metrics.update(retrieved_hits=len(result.results), verified_hits=0)
     if not result.results:
         check_snapshot(repo, graph)
-        metrics["status"] = "abstained"
+        metrics["status"] = "no_evidence"
         return NO_EVIDENCE
     result.results = verify_hits(repo, graph, chunks, result)
+    metrics["verified_hits"] = len(result.results)
     check_snapshot(repo, graph)
     if not result.results:
-        metrics["status"] = "abstained"
-        return ABSTENTION
+        metrics["status"] = "no_evidence"
+        return NO_EVIDENCE
     sources = [
         {"id": f"E{i}", "file": hit.node.metadata["source_file"],
          "start": hit.node.metadata["start_line"], "end": hit.node.metadata["end_line"],
@@ -651,7 +696,7 @@ def _ranked_answer(repo, graph, chunks, question, route, scope, neo4j_uri, top_k
     accepted = []
     try:
         with _measure(metrics, "generation"):
-            response = generate_answer(result, model, claims_out=accepted, metrics=metrics)
+            response = generate_answer(result, model, claims_out=accepted, metrics=metrics, graph=graph)
     finally:
         try:
             check_snapshot(repo, graph)

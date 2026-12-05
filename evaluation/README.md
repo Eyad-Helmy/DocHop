@@ -106,9 +106,20 @@ Use `--flask PATH` for a separate clean checkout of Flask at `49943b5a94413a5307
 
 Both arms use the same resolved symbol in the generation prompt, repository fingerprint, embedding model, top-k, excerpt limit and model configuration. Only hybrid applies a graph scope and combines vector search with BM25. The report retains each arm's ranked, verified excerpts, answer, validated claims and verbatim quotes. Read the quotes to judge whether each claim actually follows from its source.
 
-For generated answers, `answered` means every proposed claim passed the local checks and at least one survived. A `partial` answer keeps the surviving claims and their citations. An empty claims list or a list with no surviving claims yields `abstained`. A timeout yields `provider_error` and keeps the checked excerpts available. When a compound Ask retains a structural answer, its overall status can be `partial` with `explanation_status` set to `provider_error`.
+For generated answers, `answered` means all proposed claims passed the local checks. A
+`partial` answer keeps the surviving claims and citations. `unverified` means all claims
+have traceable citations and at least one triggered a wording warning. Each such claim is
+marked inline. A missing or fabricated citation can withhold a claim. `verification_failed`
+means claims were submitted and all were withheld. An empty model claims list yields
+`abstained`. Retrieval that yields no verified excerpts in Ask produces `no_evidence`.
+A provider timeout keeps any verified excerpts available with `provider_error`.
 
-The checks match source spans and verbatim quotes, then compare claim terms, numeric literals, units and arithmetic operators with the cited material. Wording and quantities can match even when the claim reverses a relationship. A sound paraphrase or a calculation such as inferring a 10 percent discount from `price * 0.9` can also be withheld. Review the surviving claims alongside their excerpts when assessing accuracy.
+The local checks verify source spans and quotes and can reject a direct call claim whose
+cited graph edge points the opposite way. Quantity, operator, negation and identifier
+heuristics flag wording for review. A verifiable source location alone cannot establish
+that a claim follows from its excerpt. Replay outputs include the model response,
+rejected claims, and warnings so a missed retrieval and an unsuccessful generation
+can be investigated independently.
 
 Gold labels in `cases.json` identify a file and a source fragment. Recall measures the fraction of required fragments present in the excerpts available to the model. Reciprocal rank is one divided by the rank of the first excerpt containing a required fragment, or zero on a miss. The summary averages these scores across the five answerable cases. The evaluator scores definitive answer and abstention decisions against the case label. Partial results, malformed responses and provider failures have an unscored abstention decision.
 
@@ -176,3 +187,7 @@ python -m evaluation.browser_latency --serve --cache "$demoCache"
 ```
 
 Use the saved HTTP numbers for local processing claims. For a slide about click-to-display time, measure actual browser rendering. A live-provider timing needs a named model and call budget.
+
+Browser Ask now allows up to five minutes for a cold request and shows a notice after five seconds. Prewarm the same cache directory for the rehearsal to avoid paying the initial embedding cost during the demo. The rehearsal uses an offline completion double.
+
+For compound Ask questions, up to two slots within the requested top-k may hold source-verified keyword matches outside the graph scope. Replay the same questions with `--top-k 5` and `--top-k 8` to measure whether the larger budget adds useful evidence. The comparison arms keep their original retrieval policies.

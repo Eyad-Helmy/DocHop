@@ -98,24 +98,25 @@ def test_failed_generation_attempt_records_unknown_usage(monkeypatch):
 
 
 @pytest.mark.parametrize("ids", [[], ["E1", "E9"], None, "E1", [{}]])
-def test_invalid_claim_returns_abstention(ids):
+def test_invalid_claim_reports_verification_failure(ids):
     claims = [{"text": "Invalid.", "evidence_ids": ids, "quotes": {"E1": "return 42"}}]
-    assert _render_claims(json.dumps({"claims": claims}), {"E1": "return 42"}) == ABSTENTION
+    assert _render_claims(json.dumps({"claims": claims}), {"E1": "return 42"}).startswith("Answer withheld")
 
 
 def test_abstention():
     assert _render_claims('{"claims":[]}', {"E1": "return 42"}) == ABSTENTION
 
 
-@pytest.mark.parametrize("text, quote, accepted", [
-    ("Returns price * 0.", "return price * 0", False),
-    ("Returns price + 0.9.", "return price * 0.9", False),
-    ("It multiplies price by 0.9.", "return price * 0.9", True),
+@pytest.mark.parametrize("text, quote, status", [
+    ("Returns price * 0.", "return price * 0", "verification_failed"),
+    ("Returns price + 0.9.", "return price * 0.9", "unverified"),
+    ("It multiplies price by 0.9.", "return price * 0.9", "answered"),
 ])
-def test_calculation_claim_requires_the_complete_quantity_and_matching_operation(text, quote, accepted):
+def test_calculation_claim_checks_quote_integrity_and_flags_operation(text, quote, status):
     claim = {"text": text, "evidence_ids": ["E1"], "quotes": {"E1": quote}}
-    rendered = _render_claims(json.dumps({"claims": [claim]}), {"E1": "return price * 0.9"})
-    assert rendered == (f"{text} [E1]" if accepted else ABSTENTION)
+    metrics = {}
+    _render_claims(json.dumps({"claims": [claim]}), {"E1": "return price * 0.9"}, metrics=metrics)
+    assert metrics["status"] == status
 
 
 def test_caller_route_reuses_snapshot_and_detects_edit(tmp_path, monkeypatch, capsys):
