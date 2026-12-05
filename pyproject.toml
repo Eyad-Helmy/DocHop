@@ -34,3 +34,6 @@ testpaths = ["tests"]
 # The evaluation runner is imported directly from the repository by tests.
 pythonpath = ["src", "."]
 addopts = "--ignore=tests/fixtures/flask"
+
+[tool.setuptools.package-data]
+codearchguard = ["static/*.html", "static/*.css", "static/*.js"]

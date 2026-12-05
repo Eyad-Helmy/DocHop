@@ -19,7 +19,7 @@ def attach_doc_chunks(graph: CodeGraph, chunks: list[Chunk]) -> None:
     """
     for chunk in chunks:
         node_id = doc_chunk_node_id(chunk)
-        graph.add_node(Node(
+        node = Node(
             id=node_id,
             kind=NodeKind.DOC_CHUNK,
             name=chunk.id,
@@ -29,7 +29,11 @@ def attach_doc_chunks(graph: CodeGraph, chunks: list[Chunk]) -> None:
             content=chunk.text,
             owner_symbol_id=chunk.owner_symbol_id,
             source_type=chunk.source_type,
-        ))
+        )
+        if not graph.snapshot_options.include_docs:
+            graph.code_evidence[node_id] = node
+            continue
+        graph.add_node(node)
         if chunk.owner_symbol_id in graph.nodes:
             graph.add_edge(Edge(
                 src=chunk.owner_symbol_id,

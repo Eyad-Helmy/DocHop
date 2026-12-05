@@ -29,6 +29,7 @@ def run_ingestion(
     embedder: LlamaBGEEmbedder | None = None,
     *,
     use_jedi: bool = True,
+    include_docs: bool = True,
     source_roots: tuple[str, ...] | None = None,
     exclude_dirs: tuple[str, ...] = (),
 ) -> RAGIngestionResult:
@@ -39,21 +40,22 @@ def run_ingestion(
     parsed_files = {}
     graph = extract_graph(repo_root, source_roots=source_roots, use_jedi=use_jedi,
                           exclude_dirs=exclude_dirs, parsed_files=parsed_files)
-    graph.snapshot_options = replace(graph.snapshot_options, max_chars=max_chars)
+    graph.snapshot_options = replace(graph.snapshot_options, max_chars=max_chars, include_docs=include_docs)
 
     # 2. Extract code documents
     code_documents = extract_code_documents(graph, repo_root, parsed_files=parsed_files)
     del parsed_files
 
     # 3. Extract documentation documents
-    documentation_documents = extract_documents(graph, repo_root)
+    documentation_documents = extract_documents(graph, repo_root) if include_docs else []
 
     # 4. Combine all documents
     documents = code_documents + documentation_documents
 
     # 5. Convert documents into chunks
     chunks = chunk_documents(documents, max_chars=max_chars)
-    attach_doc_chunks(graph, chunks)    # attach docs to the graph
+    # Code evidence also requires a provenance record for source verification.
+    attach_doc_chunks(graph, chunks)
 
     # 6. Generate embeddings if an embedder is provided
     if embedder is not None and chunks:

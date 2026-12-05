@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CodeArchGuard</title><link rel="stylesheet" href="/ui.css"><script defer src="/ui.js"></script></head>
+<body><header><strong>CodeArchGuard</strong><span id="ready" role="status">Checking readiness</span></header>
+<nav aria-label="Pages"><a href="#ask">Ask</a><a href="#impact">Impact</a><a href="#graph">Graph</a><a href="#compare">Compare</a><a href="#settings">Settings</a></nav>
+<main><div id="notice" role="status"></div>
+<section id="ask"><h1>Ask</h1>
+<form id="repoForm"><label>Repository path<input id="repo" value="tests/fixtures/sample_repo" required></label><button>Analyze</button><output id="snapshot"></output></form>
+<form id="askForm"><label>Question<textarea id="question" rows="3" required></textarea></label>
+<p class="examples"><a href="#ask" data-question="Who calls this symbol?">Who calls this symbol?</a> <a href="#ask" data-question="Which tests should I run?">Which tests should I run?</a> <a href="#ask" data-question="How is this project organized?">How is this project organized?</a></p>
+<label>Symbol (optional)<input id="target" list="symbols" autocomplete="off"></label><div class="actions"><button>Ask</button><button type="button" id="cancel" hidden>Cancel</button><span id="indexNotice"></span></div></form>
+<small id="privacy"></small><div id="answer" aria-live="polite"></div><details><summary>Session history</summary><ol id="history"></ol></details></section>
+<section id="impact" hidden><h1>Impact</h1><form id="impactForm"><label>Symbol<input id="impactSymbol" list="symbols" required></label><button>Find impact</button></form><div id="impactResult"></div></section>
+<section id="graph" hidden><h1>Graph</h1><form id="graphForm"><label>Symbol<input id="graphSymbol" list="symbols" required></label><label>Neighborhood<select id="hops"><option value="1">1 hop</option><option value="2">2 hops</option></select></label><button>Load graph</button></form>
+<fieldset id="edges"><legend>Edges</legend><label><input type="checkbox" checked value="Calls">Calls</label><label><input type="checkbox" checked value="Inherits">Inherits</label><label><input type="checkbox" checked value="Imports">Imports</label></fieldset>
+<canvas id="canvas" width="960" height="470" aria-label="Neighborhood. Use the symbol list below to inspect a node."></canvas><label>Inspect node<select id="inspect"></select></label><pre id="snippet"></pre></section>
+<section id="compare" hidden><h1>Compare</h1><form id="compareForm"><label>Question<textarea id="compareQuestion" required rows="2"></textarea></label><label>Symbol<input id="compareSymbol" list="symbols" required></label><button>Compare answers</button></form><div class="columns" id="arms"></div></section>
+<section id="settings" hidden><h1>Settings</h1><form id="options">
+<details open><summary>Repository</summary><label>Path<input id="settingRepo" value="tests/fixtures/sample_repo" required></label><label>Source roots (one per line)<textarea id="roots"></textarea></label><label>Exclude directories (one per line)<textarea id="excludes"></textarea></label><label><input id="jedi" type="checkbox" checked>Use Jedi</label><label><input id="docs" type="checkbox" checked>Include documentation and DocChunks</label><label>Chunk size (characters)<input id="chars" type="number" value="1000" min="1" required></label></details>
+<details><summary>Retrieval</summary><label>Top-k<input id="topK" type="number" min="1" max="10" value="5" required></label><label>Max traversal hops (blank uses route default)<input id="maxHops" type="number" min="0"></label><label><input id="containers" type="checkbox" checked>Include containers</label><label>Max nodes in graph view<input id="maxNodes" type="number" min="1" max="150" value="150" required></label></details>
+<details><summary>Routing</summary><label>Route mode<select id="mode"><option>Auto</option><option>Graph</option><option>Hybrid</option><option>Vector</option></select></label><label><input id="clarify" type="checkbox" checked>Ask me to confirm ambiguous symbols</label></details>
+<details><summary>Neo4j and provider</summary><label><input type="checkbox" id="neo">Use Neo4j for Ask</label><label>Neo4j URI (blank uses server configuration)<input id="uri" value="bolt://localhost:7687"></label><label>Neo4j user (blank uses server setting)<input id="neoUser"></label><p id="model"></p><small>Keys and passwords come from the server environment.</small></details>
+<details><summary>Display</summary><label>Theme<select id="theme"><option>System</option><option>Light</option><option>Dark</option></select></label><label><input id="metrics" type="checkbox">Open metrics under each answer</label></details>
+<button>Apply settings</button><button type="button" id="reset">Reset to defaults</button></form></section>
+<datalist id="symbols"></datalist></main></body></html>

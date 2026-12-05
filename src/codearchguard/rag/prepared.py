@@ -33,9 +33,16 @@ def repository_fingerprint(root, options=SnapshotOptions()):
         "markdown_top_level_excludes": sorted(TOP_LEVEL_SKIP_DIRS),
         "extra_excludes": sorted(set(options.exclude_dirs)), "max_chars": options.max_chars,
     }
+    if not options.use_jedi:
+        settings["use_jedi"] = False
+    if options.source_roots is not None:
+        settings["explicit_source_roots"] = options.source_roots
+    if not options.include_docs:
+        settings["include_docs"] = False
     digest = hashlib.sha256(json.dumps(settings, sort_keys=True).encode())
     files = list(iter_python_files(root, options.exclude_dirs))
-    files.extend(iter_markdown_files(root, options.exclude_dirs))
+    if options.include_docs:
+        files.extend(iter_markdown_files(root, options.exclude_dirs))
     for path in sorted(files):
         digest.update(os.fsencode(path.relative_to(root)) + b"\0")
         try:
@@ -70,7 +77,11 @@ def prepare_repository(repo, options=SnapshotOptions(), *, existing=None):
             for item in data["nodes"]:
                 item["kind"] = NodeKind(item["kind"])
                 item["roles"] = frozenset(map(NodeRole, item["roles"]))
-                graph.add_node(Node(**item))
+                node = Node(**item)
+                if not options.include_docs and node.kind == NodeKind.DOC_CHUNK:
+                    graph.code_evidence[node.id] = node
+                else:
+                    graph.add_node(node)
             for item in data["edges"]:
                 item["kind"] = EdgeKind(item["kind"])
                 graph.add_edge(Edge(**item))
@@ -82,7 +93,7 @@ def prepare_repository(repo, options=SnapshotOptions(), *, existing=None):
 
         result = run_ingestion(root, **asdict(options))
         graph = result.graph
-        data = {"nodes": [dict(asdict(n), roles=list(n.roles)) for n in graph.nodes.values()],
+        data = {"nodes": [dict(asdict(n), roles=list(n.roles)) for records in (graph.nodes, graph.code_evidence) for n in records.values()],
                 "edges": [asdict(e) for e in graph.edges],
                 "chunks": [asdict(c) for c in result.chunks], "skipped_files": graph.skipped_files,
                 "symbol_aliases": graph.symbol_aliases}

@@ -475,12 +475,12 @@ def generate_answer(result: GraphScopedRetrievalResult | GlobalRetrievalResult, 
     return f"{answer}\n\nRetrieved sources:\n{sources}"
 
 
-def _saved_graph_query(uri, graph, symbol, operation):
+def _saved_graph_query(uri, graph, symbol, operation, *, neo4j_user=None, **scope_options):
     from codearchguard.graph.neo4j_store import Neo4jStore, SnapshotNotFoundError
     from neo4j.exceptions import DriverError, Neo4jError
 
     try:
-        store = Neo4jStore(uri, os.getenv("NEO4J_USER", "neo4j"), os.getenv("NEO4J_PASSWORD", "password"))
+        store = Neo4jStore(uri, neo4j_user or os.getenv("NEO4J_USER", "neo4j"), os.getenv("NEO4J_PASSWORD", "password"))
         try:
             store.select_exact_snapshot(graph)
             if operation == "callers":
@@ -488,8 +488,8 @@ def _saved_graph_query(uri, graph, symbol, operation):
             if operation == "callees":
                 return store.direct_callees(graph, symbol)
             if operation == "explain":
-                return {node.id for node in store.explanation_scope(graph, symbol)}
-            return {node.id for node in store.blast_radius(graph, symbol)}
+                return {node.id for node in store.explanation_scope(graph, symbol, **scope_options)}
+            return {node.id for node in store.blast_radius(graph, symbol, **scope_options)}
         finally:
             store.close()
     except SnapshotNotFoundError as error:
@@ -498,18 +498,18 @@ def _saved_graph_query(uri, graph, symbol, operation):
         raise RuntimeError(f"Neo4j graph query failed ({type(error).__name__}). Check the URI and credentials.") from error
 
 
-def _structural_answer(repo, graph, route, neo4j_uri, details, metrics):
+def _structural_answer(repo, graph, route, neo4j_uri, details, metrics, **scope_options):
     symbol, operation = route.symbol, route.operation
     impacted = None
     dynamic = any(node.has_dynamic_warning for node in graph.nodes.values())
     with _measure(metrics, "graph_lookup"):
         if operation in {"callers", "callees"}:
             lookup = direct_callers if operation == "callers" else direct_callees
-            sites = (_saved_graph_query(neo4j_uri, graph, symbol, operation) if neo4j_uri
+            sites = (_saved_graph_query(neo4j_uri, graph, symbol, operation, **scope_options) if neo4j_uri
                      else lookup(graph, symbol))
             if route.explanation:
-                impacted = (_saved_graph_query(neo4j_uri, graph, symbol, "explain") if neo4j_uri
-                            else compute_explanation_scope(graph, symbol))
+                impacted = (_saved_graph_query(neo4j_uri, graph, symbol, "explain", **scope_options) if neo4j_uri
+                            else compute_explanation_scope(graph, symbol, **scope_options))
                 impacted.update(other for other, _ in sites)
             evidence = [(other, graph.nodes[other if operation == "callers" else symbol].file, line)
                         for other, line in sites]
@@ -528,8 +528,8 @@ def _structural_answer(repo, graph, route, neo4j_uri, details, metrics):
                 if metrics is not None:
                     metrics["status"] = f"no_{operation}"
         else:
-            impacted = (_saved_graph_query(neo4j_uri, graph, symbol, "impact") if neo4j_uri
-                        else compute_graph_blast_radius(graph, symbol))
+            impacted = (_saved_graph_query(neo4j_uri, graph, symbol, "impact", **scope_options) if neo4j_uri
+                        else compute_graph_blast_radius(graph, symbol, **scope_options))
             selectors = targeted_tests(graph, impacted)
             if details is not None:
                 details["test_selectors"] = selectors
@@ -584,6 +584,9 @@ def _structural_answer(repo, graph, route, neo4j_uri, details, metrics):
 
 def ask_repository(
     repo: Path, symbol: str | None, question: str, *, top_k: int | None = None,
+    route_mode: str = 'auto', clarify: bool = True, max_hops: int | None = None,
+    include_containers: bool = True, neo4j_user: str | None = None,
+    expected_snapshot: str | None = None,
     on_route: Callable[[QueryRoute], None] | None = None,
     details: dict | None = None,
     neo4j_uri: str | None = None,
@@ -622,13 +625,43 @@ def ask_repository(
         pass
     else:
         load_dotenv(Path.cwd() / ".env", override=False)
-    neo4j_uri = neo4j_uri or os.getenv("CAG_NEO4J_URI")
+    neo4j_uri = os.getenv("CAG_NEO4J_URI") if neo4j_uri is None else neo4j_uri
+    scope_options = {}
+    if neo4j_uri and neo4j_user:
+        scope_options["neo4j_user"] = neo4j_user
+    if max_hops is not None:
+        scope_options["max_hops"] = max_hops
+    if not include_containers:
+        scope_options["include_containers"] = False
     repo = repo.resolve()
     with _measure(metrics, "preparation"):
         graph, chunks = prepare_repository(repo, snapshot_options, existing=prepared_snapshot)
     if details is not None:
         details.update(snapshot=graph.content_fingerprint, commit=graph.commit_hash, skipped_files=graph.skipped_files)
-    route = plan_query(symbol, question, graph)
+    if expected_snapshot and expected_snapshot != graph.content_fingerprint:
+        raise ValueError("Repository changed, re-run Analyze.")
+    if details is not None:
+        details.update(dirty=graph.is_dirty, total_chunk_count=len(chunks))
+    try:
+        route = plan_query(symbol, question, graph)
+    except QueryClarification as exc:
+        if clarify or symbol:
+            raise
+        reason = "Clarification is off, so this question was answered by repository-wide search instead of a specific symbol."
+        route = QueryRoute("vector", reason, None)
+        if details is not None:
+            details.update(clarification_skipped=True, clarification_message=str(exc), candidates=exc.candidates)
+    else:
+        if route_mode == "vector":
+            route = QueryRoute("vector", "Repository-wide search selected in Settings.", None)
+        elif route_mode in {"graph", "hybrid"} and route_mode != route.name:
+            if not route.symbol:
+                raise QueryClarification("Choose a symbol for the selected route.")
+            operation = route.operation or "impact"
+            if route_mode == "graph" and operation == "explain":
+                operation = "impact"
+            follow_up = question if route_mode == "hybrid" and route.name == "graph" else None
+            route = QueryRoute(route_mode, "Route selected in Settings.", route.symbol, operation, follow_up)
     if details is not None:
         details.update(route=route.name, reason=route.reason, operation=route.operation, sources=[], target=route.symbol,
                        graph_backend=("Neo4j" if neo4j_uri else "local") if route.name != "vector" else None)
@@ -636,7 +669,7 @@ def ask_repository(
         on_route(route)
     response, scope = None, None
     if route.name == "graph" or route.explanation:
-        response, scope = _structural_answer(repo, graph, route, neo4j_uri, details, metrics)
+        response, scope = _structural_answer(repo, graph, route, neo4j_uri, details, metrics, **scope_options)
         check_snapshot(repo, graph)
         if route.name == "graph":
             publish_status(metrics.get("status", "answered"))
@@ -647,7 +680,7 @@ def ask_repository(
                           and chunks is prepared_snapshot[1])
     try:
         ranked = _ranked_answer(repo, graph, chunks, route.explanation or question, route, scope,
-                                neo4j_uri, top_k, details, metrics, reuse_global_index=reuse_global_index)
+                                neo4j_uri, top_k, details, metrics, reuse_global_index=reuse_global_index, **scope_options)
     except (ImportError, OSError, RuntimeError, ValueError) as error:
         status = metrics.get("status")
         if response is None:
@@ -681,7 +714,7 @@ def load_ask_embedder(metrics=None):
 
 
 def _ranked_answer(repo, graph, chunks, question, route, scope, neo4j_uri, top_k, details, metrics,
-                   *, reuse_global_index=False):
+                   *, reuse_global_index=False, **scope_options):
     if route.name == "vector" and not chunks:
         check_snapshot(repo, graph)
         metrics["status"] = "no_evidence"
@@ -718,6 +751,7 @@ def _ranked_answer(repo, graph, chunks, question, route, scope, neo4j_uri, top_k
         with _measure(metrics, "retrieval"):
             result = retrieve_graph_scoped(question, symbol, graph, chunks, embedder,
                                            cache_embeddings=True, **options)
+    metrics["scoped_chunk_count"] = getattr(result, "scoped_chunk_count", None)
     metrics.update(retrieval_completed=True, embedding_model=embedder.model_name)
     from codearchguard.rag.evidence import verify_hits
 

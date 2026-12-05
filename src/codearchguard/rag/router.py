@@ -18,6 +18,10 @@ class QueryRoute:
 class QueryClarification(ValueError):
     """The user needs to identify one repository symbol."""
 
+    def __init__(self, message, candidates=()):
+        super().__init__(message)
+        self.candidates = sorted(candidates)
+
 
 _STRUCTURAL = (
     ("callers", r"(?:who|what) (?:directly )?calls (.+)"),
@@ -222,5 +226,5 @@ def _target(subject, selected, graph, candidates=None) -> str:
             raise QueryClarification(f'Which symbol should I use, "{subject}" or the selected "{selected}"?')
         candidates = common
     if len(candidates) != 1:
-        raise QueryClarification(f'Which "{subject}" do you mean? Choose {", ".join(sorted(candidates))}.')
+        raise QueryClarification(f'Which "{subject}" do you mean? Choose {", ".join(sorted(candidates))}.', candidates)
     return next(iter(candidates))

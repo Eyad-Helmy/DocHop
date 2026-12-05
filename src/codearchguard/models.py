@@ -69,6 +69,7 @@ class SnapshotOptions:
     source_roots: tuple[str, ...] | None = None
     exclude_dirs: tuple[str, ...] = ()
     max_chars: int = 1000
+    include_docs: bool = True
 
     def __post_init__(self):
         if self.max_chars < 1:
@@ -88,6 +89,8 @@ class CodeGraph:
     snapshot_options: SnapshotOptions = field(default_factory=SnapshotOptions)
     skipped_files: dict[str, str] = field(default_factory=dict)
     symbol_aliases: dict[str, str] = field(default_factory=dict)
+
+    code_evidence: dict[str, Node] = field(default_factory=dict, repr=False)
 
     def add_node(self, node: Node) -> None:
         self.nodes[node.id] = node
