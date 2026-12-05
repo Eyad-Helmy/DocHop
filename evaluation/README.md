@@ -1,5 +1,45 @@
 # Phase 3 quality evaluation
 
+## Independent usability replay
+
+The [new workload](usability_cases.json) freezes 30 natural questions and answer criteria for a warehouse fixture, Blinker 1.9.0, and ItsDangerous 2.2.0. The replay opens the actual browser Ask endpoint, submits each question without a selected symbol, and checks graph answers and clarifications against the CLI. It records citations, selectors, HTTP latency, and whether a same-size edit with an unchanged modification time refreshes the browser result. It uses the same paid Gemma model as the Phase 4 entry run.
+
+```powershell
+$audit = Join-Path $env:TEMP 'dochop-usability'
+New-Item -ItemType Directory -Force $audit | Out-Null
+git clone --depth 1 --branch 1.9.0 https://github.com/pallets-eco/blinker.git "$audit/audit-blinker"
+git clone --depth 1 --branch 2.2.0 https://github.com/pallets/itsdangerous.git "$audit/audit-itsdangerous"
+python -m evaluation.usability_replay --repos "$audit" --output "$audit/replay.json"
+```
+
+Use the local BGE weights and the project's OpenRouter credential. Blinker test collection needs its pytest-asyncio plugin available to the Python you run. The replay verifies both upstream revisions and uses a temporary DocHop cache.
+
+Use `--paired-direct` to replay the same questions against direct Gemma with the selected full files. This saves both exact prompts, raw model outputs, elapsed times and provider usage. Render the transcript as a standalone side-by-side report.
+
+```powershell
+python -m evaluation.usability_replay --paired-direct --repos "$audit" --output "$audit/paired.json"
+python -m evaluation.usability_report "$audit/paired.json" "$audit/paired.html"
+```
+
+On `aa51100`, 22 answers met every frozen requirement, five met some requirements, and three missed. The warehouse fixture scored 9/10, Blinker 7/10, and ItsDangerous 6/10. The 14 recorded CLI/browser comparisons agreed. All four unique emitted selectors collected and passed, yielding five pytest test instances. The browser and CLI both reported the renamed caller after the same-size edit.
+
+Three complete answers carried verification warnings, including the verbatim 75 ms warehouse policy. The browser missed a natural caller paraphrase, withheld Blinker temporary-connection cleanup after rejecting the model's citations, and abstained on the required file handle question despite the explicit method signature. Five answers omitted labeled implementation details. This replay supports file-and-line graph use with static-analysis limitations and shows that generated answers still need verification by the user.
+
+An injected provider timeout preserved the warehouse caller and both pytest selectors while the browser marked the explanation unavailable. Blank input and a stale repository selection returned actionable errors. The ordinary DocHop suite finished with 151 passed, five failed, and three skipped. The failures cover answer-generation fixtures that lack a node ID and a retrieval-only comparison that reads generation metrics before initialization.
+
+After the fixes, the same workload scored 25/30 complete and 5/30 partial. This is a regression replay of questions used to diagnose the changes. The caller paraphrase returned a graph answer with zero model calls, the 75 ms requirement passed verification without a warning, and both file-helper implementations appeared in the same answer. The remaining partial replies omitted implementation details, and two otherwise complete Blinker answers still triggered wording warnings. All four selectors collected. The full DocHop suite passed 163 tests with live Neo4j 5 and the opt-in Flask BGE replay enabled.
+
+## Phase 4 holdout and follow-up
+
+The [30 new questions](phase4_holdout.json) were written before the latest changes. The initial paired run scored 22/30 fully correct for DocHop and 19/30 for direct Gemma. DocHop matched the intent and target on 24/30 questions. On the 16 questions both answered fully, DocHop used 9,750 reported input and output tokens versus 68,406 for direct. Ten repetitions each on the warehouse fixture gave 89 ms warm graph p95 and 1.20 s warm generated p95. The initial ranked question took 32.14 s.
+
+The follow-up reran the six routing misses separately. All six then matched the expected route. The compound warehouse question retained its test selector and cited the 75 ms deadline after supplemental retrieval selected the policy paragraph beside the heading. The separate reruns leave the initial holdout scores intact. The original h22 label placed the Serializer.dumps call at line 317. The source is line 316, which the report uses for grading. The final suite passed 174 tests with real Neo4j 5 and the Flask BGE replay enabled.
+
+```powershell
+python -m evaluation.usability_replay --paired-direct --cases evaluation/phase4_holdout.json --time-warm h06 --repos "$audit" --output "$audit/holdout.json"
+python -m evaluation.usability_report "$audit/holdout.json" "$audit/holdout.html"
+```
+
 ## Phase 4 entry run
 
 The December 5, 2026 decision was **no-go**. The release replay covered the 10 baseline and 6 frozen held-out questions. DocHop answered 4 of 16 fully, including two correct abstentions, and direct Gemma answered 9 of 16 on the same factual rubric. The held-out split was 1 of 6 versus 3 of 6. Full credit required the labeled repository facts or the expected abstention. Citation support was checked separately. A quote can locate a fact even when the answer omits the physical line number.

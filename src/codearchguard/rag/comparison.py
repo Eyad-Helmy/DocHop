@@ -81,7 +81,7 @@ def compare_repository(repo: Path, symbol: str, question: str, top_k: int = DEFA
                 arm.update(status="provider_error", error=str(exc).partition("\n")[0])
             arm["generation_ms"] = round((perf_counter() - start) * 1000, 2)
             arm["rejected_claims"] = metrics.get("rejected_claims", [])
-        arm["claim_warnings"] = metrics.get("claim_warnings", [])
-        arm["raw_model_output"] = metrics.get("raw_answer")
+            arm["claim_warnings"] = metrics.get("claim_warnings", [])
+            arm["raw_model_output"] = metrics.get("raw_answer")
     check_snapshot(repo, graph)
     return report

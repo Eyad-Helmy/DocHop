@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import re
 
-from codearchguard.models import CodeGraph, NodeKind
+from codearchguard.models import CodeGraph, NodeKind, NodeRole
 
 
 @dataclass(frozen=True)
@@ -12,6 +12,7 @@ class QueryRoute:
     symbol: str | None
     operation: str | None = None
     explanation: str | None = None
+    related_symbols: tuple[str, ...] = ()
 
 
 class QueryClarification(ValueError):
@@ -20,10 +21,16 @@ class QueryClarification(ValueError):
 
 _STRUCTURAL = (
     ("callers", r"(?:who|what) (?:directly )?calls (.+)"),
+    ("callers", r"which (?:functions|methods|parts of (?:the|this) (?:library|project|code|repo(?:sitory)?)) "
+                r"(?:directly )?(?:call|invoke) (.+)"),
     ("callers", r"(?:show (?:me )?(?:the )?)?(?:direct )?callers (?:of|for) (.+)"),
-    ("callers", r"where is (.+) (?:called|instantiated|constructed)"),
+    ("callers", r"where(?: in (?:the|this) (?:code|project|repo(?:sitory)?))? "
+                r"is (.+) (?:called|invoked|instantiated|constructed)"),
+    ("callers", r"where(?: in (?:the|this) (?:code|repo(?:sitory)?))? (?:do (?:i|we)|does the code) "
+                r"(?:use|call) (`?[\w.]+(?:\(\))?`?)(?: to .+)?"),
     ("callers", r"where (?:do (?:i|we)|does the code) (?:instantiate|construct|call) (.+)"),
-    ("callees", r"(?:who|what) does (.+?) (?:directly )?call"),
+    ("callees", r"(?:who|what) does (.+?) (?:directly )?call(?: inside (?:the|this) (?:code|project|repo(?:sitory)?))?"),
+    ("callees", r"what (?:functions|methods) does (.+?) (?:call|invoke|depend on) directly"),
     ("callees", r"(?:show (?:me )?(?:the )?)?(?:direct )?callees (?:of|for) (.+)"),
     ("impact", r"(?:what is the blast radius of|show (?:the )?impact of) (.+)"),
     ("impact", r"what (?:breaks|changes|is affected) if (?:i|we) (?:change|modify|edit) (.+)"),
@@ -46,6 +53,11 @@ _FOLLOW_UP = re.compile(
     re.IGNORECASE,
 )
 _CHANGE_CONTEXT = re.compile(r"(?:i(?:'m| am)|we(?:'re| are)) (?:editing|changing|modifying) (.+)", re.IGNORECASE)
+_LEADING_CHANGE = re.compile(
+    r"^if ((?:i|we) (?:change|modify|edit) [^,?!]+),\s+(what (?:breaks|changes|is affected))\b",
+    re.IGNORECASE,
+)
+_EXPLICIT_NAME = re.compile(r"\?\s+(?:the )?(?:python (?:name|identifier)|symbol) is (`?[\w.]+`?)$", re.I)
 _TEST_FOLLOW_UP = re.compile(r"(?:which|what)\b.*\btests?\b.*\b(?:run|rerun)\b", re.IGNORECASE)
 _MENTION = re.compile(r"`?([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)(?:\(\))?`?")
 _GENERIC_NAMES = {"app", "code", "function", "method", "module", "test", "tests"}
@@ -59,7 +71,10 @@ def is_explanation(question: str) -> bool:
 def plan_query(symbol: str | None, question: str, graph: CodeGraph) -> QueryRoute:
     text = question.strip().rstrip("?!.,").rstrip()
     text = re.sub(r"^what breaks and why (if .+)$", r"what breaks \1 and why", text, flags=re.IGNORECASE)
-    first, *follow_ups = _FOLLOW_UP.split(text)
+    text = _LEADING_CHANGE.sub(r"\2 if \1", text)
+    explicit_name = _EXPLICIT_NAME.search(text)
+    structural_text = text[:explicit_name.start()] if explicit_name else text
+    first, *follow_ups = _FOLLOW_UP.split(structural_text)
     structural = next(((kind, match) for kind, pattern in _STRUCTURAL
                        if (match := re.fullmatch(pattern, first, re.IGNORECASE))), None)
     if structural is None and follow_ups:
@@ -68,7 +83,7 @@ def plan_query(symbol: str | None, question: str, graph: CodeGraph) -> QueryRout
             structural = "impact", change
     if structural:
         operation, match = structural
-        target = _target(match[1] or "", symbol, graph)
+        target = _target(explicit_name[1] if explicit_name else match[1] or "", symbol, graph)
         explanation = []
         for clause in follow_ups:
             tests = next((test for kind, pattern in _STRUCTURAL if kind == "tests"
@@ -89,6 +104,13 @@ def plan_query(symbol: str | None, question: str, graph: CodeGraph) -> QueryRout
             return QueryRoute("hybrid", "The graph answers the structural part before a scoped explanation.",
                               target, operation, " ".join(explanation))
         return QueryRoute("graph", _REASONS[operation], target, operation)
+
+    if not symbol:
+        qualified = _qualified_functions(text, graph)
+        if len(qualified) == 2:
+            target, related = qualified
+            return QueryRoute("hybrid", "Explanation uses both explicitly named functions.", target, "explain",
+                              related_symbols=(related,))
 
     work = re.fullmatch(r"how does (.+?) work", text, re.IGNORECASE)
     action = re.search(r"""\bdoes ([\w.`'"]+)(?:\(\))? \w+""", text, re.IGNORECASE)
@@ -118,6 +140,20 @@ def follow_up_question(question: str) -> str | None:
     return " ".join(follow_ups) or None
 
 
+def _qualified_functions(text: str, graph: CodeGraph) -> tuple[str, ...]:
+    resolved = {}
+    for mention in _MENTION.finditer(text):
+        name = mention[1]
+        if "." not in name:
+            continue
+        candidates = _candidates(name, graph)
+        if len(candidates) == 1:
+            target, = candidates
+            if graph.nodes[target].kind == NodeKind.FUNCTION:
+                resolved[target] = None
+    return tuple(resolved)
+
+
 def _mentioned_symbols(text: str, graph: CodeGraph) -> set[str]:
     """Prefer qualified and code-like identifiers over ordinary words."""
     explicit, identifiers, plain = set(), set(), set()
@@ -133,7 +169,10 @@ def _mentioned_symbols(text: str, graph: CodeGraph) -> set[str]:
             identifiers.update(candidates)
         else:
             plain.update(node for node in candidates if graph.nodes[node].kind in {NodeKind.FUNCTION, NodeKind.CLASS})
-    return explicit or identifiers or plain
+    if explicit or identifiers or not plain:
+        return explicit or identifiers
+    test_files = {node.file for node in graph.nodes.values() if NodeRole.TEST in node.roles}
+    return {name for name in plain if graph.nodes[name].file not in test_files}
 
 
 def resolve_symbol(symbol: str, graph: CodeGraph) -> str:

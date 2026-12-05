@@ -223,7 +223,7 @@ def test_verified_ranked_outcomes_in_ask_compare_and_evaluation(tmp_path, monkey
     for key in ("status", "snapshot", "claims", "sources"):
         assert browser[key] == details[key]
     assert browser["answer"] == text
-    if status == "provider_error":
+    if status in {"provider_error", "verification_failed", "abstained"}:
         assert stdout.startswith(browser["answer"] + "\n\nVerified excerpts")
         for item in browser["sources"]:
             assert f"[{item['id']}] {item['file']}:{item['start']}-{item['end']}" in stdout

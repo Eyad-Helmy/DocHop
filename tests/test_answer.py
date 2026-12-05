@@ -175,4 +175,31 @@ def test_cli_passes_limit_to_retriever_only_when_given(tmp_path, monkeypatch, fl
     monkeypatch.setitem(sys.modules, "codearchguard.rag.llama_embedder",
                         SimpleNamespace(LlamaBGEEmbedder=Mock()))
     main(["ask", str(tmp_path), "shop.price", "How is price calculated?", *flags])
-    assert retrieve.call_args.kwargs == {"cache_embeddings": True, "scope": {"shop", "shop.price"}, **expected}
+    assert retrieve.call_args.kwargs == {
+        "cache_embeddings": True, "scope": {"shop", "shop.price"},
+        "implementation_symbols": ("shop.price",), **expected,
+    }
+def test_abstention_about_omitted_argument_surfaces_verified_signature(monkeypatch):
+    from codearchguard.models import CodeGraph, Node, NodeKind
+    from codearchguard.rag import answer
+
+    async def no_claims(_model, _messages):
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content='{"claims":[]}'))])
+
+    monkeypatch.setattr(answer, "_openrouter_answer", no_claims)
+    quote = "def save(self, value, *, handle, mode='w'):"
+    hit = SimpleNamespace(node=SimpleNamespace(text=quote + "\n    handle.write(value)", metadata=dict(
+        owner_symbol_id="store.Writer.save", source_file="store.py", start_line=2, end_line=3)))
+    result = SimpleNamespace(results=[hit], query="What happens if I omit the file handle?",
+                             target_symbol="store.Writer.save")
+    graph = CodeGraph(nodes={"store.Writer": Node("store.Writer", NodeKind.CLASS, "Writer", "store.py")})
+    claims, metrics = [], {}
+    rendered = answer.generate_answer(result, "openrouter/fixture", claims_out=claims, metrics=metrics, graph=graph)
+    assert "`value`, `handle` without defaults. [E1]" in rendered
+    assert claims[0]["quotes"] == {"E1": quote}
+    assert metrics["status"] == "partial" and len(metrics["provider_calls"]) == 1
+
+    result.query = "Why was this storage design chosen?"
+    metrics = {}
+    assert answer.generate_answer(result, "openrouter/fixture", metrics=metrics, graph=graph).startswith(answer.ABSTENTION)
+    assert metrics["status"] == "abstained"
