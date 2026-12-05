@@ -598,7 +598,6 @@ def ask_repository(
         graph, chunks = prepare_repository(repo, snapshot_options, existing=prepared_snapshot)
     if details is not None:
         details.update(snapshot=graph.content_fingerprint, commit=graph.commit_hash, skipped_files=graph.skipped_files)
-    from codearchguard.rag.router import QueryClarification
     if expected_snapshot and expected_snapshot != graph.content_fingerprint:
         raise ValueError("Repository changed, re-run Analyze.")
     if details is not None:

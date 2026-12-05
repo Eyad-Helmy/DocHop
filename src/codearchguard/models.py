@@ -90,6 +90,8 @@ class CodeGraph:
     skipped_files: dict[str, str] = field(default_factory=dict)
     symbol_aliases: dict[str, str] = field(default_factory=dict)
 
+    code_evidence: dict[str, Node] = field(default_factory=dict, repr=False)
+
     def add_node(self, node: Node) -> None:
         self.nodes[node.id] = node
 

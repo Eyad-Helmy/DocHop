@@ -32,6 +32,7 @@ class Readiness:
         self.lock = Lock()
         self.stages = {name: ("pending", 0, 0) for name in ("model", "provider", "snapshot", "index")}
         self.chunks = None
+        self.index_lock = Lock()
         self.enabled = False
         self.first = True
 
@@ -73,8 +74,9 @@ class Readiness:
         def build():
             from codearchguard.rag.answer import load_ask_embedder
             from codearchguard.rag.graph_scoped_retriever import _global_index_for_snapshot
-            if chunks:
-                _global_index_for_snapshot(chunks, load_ask_embedder())
+            with self.index_lock:
+                if chunks and self.chunks is chunks:
+                    _global_index_for_snapshot(chunks, load_ask_embedder())
         self.launch("index", build, chunks)
 
     def start(self, engine):
@@ -129,10 +131,9 @@ def ask_options(body):
     return dict(options, neo4j_uri=uri, neo4j_user=body.get("neo4j_user"))
 
 
-def ask(entry, body, readiness):
+def ask(entry, body, warmup, started):
     from codearchguard.rag.answer import ask_repository, InvalidAnswerError
-    started = perf_counter()
-    stages, cold = readiness.state(ask=True)
+    stages, cold = warmup
     result = dict(clarification_skipped=False, clarification_message=None, candidates=[],
                   cold=cold, warmup=stages)
     metrics = {}
@@ -150,6 +151,8 @@ def ask(entry, body, readiness):
         result[key] = metrics.get(key, [])
     for key in ("raw_answer", "retrieved_hits", "verified_hits", "model_claim_count", "scoped_chunk_count"):
         result[key] = metrics.get(key)
+    if result.get("route") == "vector":
+        result["scoped_chunk_count"] = None
     if "test_selectors" in result:
         result["pytest_instruction"] = format_pytest_instruction(result["test_selectors"])
     result["timings_ms"] = metrics.get("timings_ms", {})

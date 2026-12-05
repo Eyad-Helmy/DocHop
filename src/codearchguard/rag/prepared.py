@@ -73,7 +73,11 @@ def prepare_repository(repo, options=SnapshotOptions(), *, existing=None):
             for item in data["nodes"]:
                 item["kind"] = NodeKind(item["kind"])
                 item["roles"] = frozenset(map(NodeRole, item["roles"]))
-                graph.add_node(Node(**item))
+                node = Node(**item)
+                if not options.include_docs and node.kind == NodeKind.DOC_CHUNK:
+                    graph.code_evidence[node.id] = node
+                else:
+                    graph.add_node(node)
             for item in data["edges"]:
                 item["kind"] = EdgeKind(item["kind"])
                 graph.add_edge(Edge(**item))
@@ -85,7 +89,7 @@ def prepare_repository(repo, options=SnapshotOptions(), *, existing=None):
 
         result = run_ingestion(root, **asdict(options))
         graph = result.graph
-        data = {"nodes": [dict(asdict(n), roles=list(n.roles)) for n in graph.nodes.values()],
+        data = {"nodes": [dict(asdict(n), roles=list(n.roles)) for records in (graph.nodes, graph.code_evidence) for n in records.values()],
                 "edges": [asdict(e) for e in graph.edges],
                 "chunks": [asdict(c) for c in result.chunks], "skipped_files": graph.skipped_files,
                 "symbol_aliases": graph.symbol_aliases}
@@ -113,9 +117,7 @@ def hydrate_scope_embeddings(nodes, embedder):
         db.execute("CREATE TABLE IF NOT EXISTS vectors (model TEXT, digest TEXT, data TEXT, PRIMARY KEY(model,digest))")
         for node in nodes:
             text = node.get_content(metadata_mode=MetadataMode.EMBED)
-            if not options.include_docs:
-        settings['include_docs'] = False
-    digest = hashlib.sha256(text.encode()).hexdigest()
+            digest = hashlib.sha256(text.encode()).hexdigest()
             row = db.execute("SELECT data FROM vectors WHERE model=? AND digest=?",
                              (model, digest)).fetchone() if model else None
             if row:

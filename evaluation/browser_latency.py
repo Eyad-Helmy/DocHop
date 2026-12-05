@@ -130,7 +130,7 @@ def load_ui():
 def trace_ui(ui):
     from codearchguard.rag import evidence, graph_scoped_retriever, prepared
 
-    instrument(ui, "_warm_ranked_ask", "startup_warmup")
+    instrument(ui.ui_support.Readiness, "start", "startup_warmup")
     instrument(ui, "prepare_repository", "load_preparation")
     instrument(prepared, "prepare_repository", "ask_preparation")
     instrument(ui.DemoEngine, "load_repository")

@@ -31,7 +31,8 @@ def verify_hits(repo, graph, chunks, result):
         chunk = by_id.get(hit.node.node_id)
         if chunk is None:
             continue
-        record = graph.nodes.get(doc_chunk_node_id(chunk))
+        records = graph.nodes if graph.snapshot_options.include_docs else graph.code_evidence
+        record = records.get(doc_chunk_node_id(chunk))
         metadata = hit.node.metadata
         fields = ("source_file", "source_type", "owner_symbol_id", "start_line", "end_line")
         if any(metadata.get(field) != getattr(chunk, field) for field in fields):

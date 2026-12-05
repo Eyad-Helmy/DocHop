@@ -315,7 +315,7 @@ class DemoEngine:
                 if refresh:
                     return self.load_repository(self.current_repo_key)
                 return self.repos[self.current_repo_key]
-        return self.load_repository("tests/fixtures/sample_repo")
+            return self.load_repository("tests/fixtures/sample_repo")
 
     def serialize_repo_overview(self, entry: RepoCacheEntry) -> dict[str, Any]:
         g = entry.graph
@@ -356,8 +356,10 @@ class DemoEngine:
             "dirty": g.is_dirty,
         }
 
-    def get_symbol_details(self, symbol_id: str) -> dict[str, Any]:
+    def get_symbol_details(self, symbol_id: str, snapshot=None) -> dict[str, Any]:
         entry = self.get_active_entry()
+        if snapshot and snapshot != entry.graph.content_fingerprint:
+            raise ValueError("Repository changed, re-run Analyze.")
         if symbol_id not in entry.graph.nodes:
             raise KeyError(f"Symbol '{symbol_id}' not found in active repository.")
 
@@ -437,13 +439,16 @@ class DemoEngine:
         symbol_id: str,
         max_hops: int = 0,
         include_containers: bool = True,
+        snapshot=None, hop_limit=None,
     ) -> dict[str, Any]:
         t0 = time.perf_counter()
         entry = self.get_active_entry()
         if symbol_id not in entry.graph.nodes:
             raise KeyError(f"Symbol '{symbol_id}' not found in CodeGraph.")
 
-        actual_hops = None if max_hops <= 0 else max_hops
+        if snapshot and snapshot != entry.graph.content_fingerprint:
+            raise ValueError("Repository changed, re-run Analyze.")
+        actual_hops = hop_limit if hop_limit is not None else (None if max_hops <= 0 else max_hops)
         blast_set = compute_graph_blast_radius(
             graph=entry.graph,
             start_symbol=symbol_id,
@@ -484,7 +489,7 @@ class DemoEngine:
             chunks=entry.chunks,
             graph=entry.graph,
             start_symbol=symbol_id,
-            max_hops=actual_hops,
+            scope=blast_set,
         )
 
         total_nodes = max(1, len(entry.graph.nodes))
@@ -751,6 +756,8 @@ class CodeArchGuardHTTPHandler(BaseHTTPRequestHandler):
             if not 0 < length <= 32768:
                 raise ValueError("Invalid question size.")
             body = json.loads(self.rfile.read(length))
+            started = time.perf_counter()
+            warmup = ENGINE.readiness.state(ask=True) if self.path == "/api/ask" else None
             # Ask validates the selected snapshot inside its timed preparation.
             entry = ENGINE.get_active_entry(refresh=self.path != "/api/ask")
             if body.get("repo") != entry.rel_or_display_path:
@@ -758,12 +765,14 @@ class CodeArchGuardHTTPHandler(BaseHTTPRequestHandler):
             if self.path == "/api/compare":
                 from codearchguard.rag.comparison import compare_repository
 
+                if body.get("snapshot", entry.graph.content_fingerprint) != entry.graph.content_fingerprint:
+                    raise ValueError("Repository changed, re-run Analyze.")
                 top_k = body.get("top_k")
                 if type(top_k) is not int or not 1 <= top_k <= 10:
                     raise ValueError("Choose a top-k between 1 and 10.")
                 return self._send_json(compare_repository(entry.repo_path, body["symbol"], body["question"], top_k,
-                                                          snapshot_options=ENGINE.snapshot_options))
-            result = ui_support.ask(entry, body, ENGINE.readiness)
+                                                          snapshot_options=entry.graph.snapshot_options))
+            result = ui_support.ask(entry, body, warmup, started)
             self._send_json(result, 400 if "error" in result else 200)
         except (ValueError, KeyError, TypeError, AttributeError, RuntimeError) as exc:
             self._send_json({"error": str(exc)}, 400)
@@ -798,7 +807,8 @@ class CodeArchGuardHTTPHandler(BaseHTTPRequestHandler):
                     q = qs.get("q", [""])[0].casefold()
                     offset = max(0, int(qs.get("offset", [0])[0]))
                     limit = min(150, max(1, int(qs.get("limit", [30])[0])))
-                    names = sorted(n for n in entry.graph.nodes if q in n.casefold())
+                    names = sorted(n for n, node in entry.graph.nodes.items()
+                                   if node.kind != NodeKind.DOC_CHUNK and q in n.casefold())
                     data = {"symbols": names[offset:offset+limit], "total": len(names), "offset": offset}
                 self._send_json(data)
                 return
@@ -817,15 +827,19 @@ class CodeArchGuardHTTPHandler(BaseHTTPRequestHandler):
                 self._send_json(ENGINE.serialize_repo_overview(entry))
                 return
 
+
             if route == "/api/symbol":
                 sym_id = qs.get("id", [""])[0]
-                self._send_json(ENGINE.get_symbol_details(sym_id))
+                self._send_json(ENGINE.get_symbol_details(sym_id, qs.get("snapshot", [None])[0]))
                 return
 
             if route == "/api/blast":
                 sym_id = qs.get("symbol", [""])[0]
                 max_hops = int(qs.get("max_hops", ["0"])[0] or 0)
-                self._send_json(ENGINE.compute_blast_details(sym_id, max_hops=max_hops, include_containers=qs.get("include_containers", ["true"])[0] == "true"))
+                self._send_json(ENGINE.compute_blast_details(sym_id, max_hops=max_hops,
+                    include_containers=qs.get("include_containers", ["true"])[0] == "true",
+                    snapshot=qs.get("snapshot", [None])[0],
+                    hop_limit=int(qs["hop_limit"][0]) if qs.get("hop_limit", [""])[0] else None))
                 return
 
             if route == "/api/rag":

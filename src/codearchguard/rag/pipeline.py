@@ -54,8 +54,8 @@ def run_ingestion(
 
     # 5. Convert documents into chunks
     chunks = chunk_documents(documents, max_chars=max_chars)
-    if include_docs:
-        attach_doc_chunks(graph, chunks)    # attach docs to the graph
+    # Code evidence also requires a provenance record for source verification.
+    attach_doc_chunks(graph, chunks)
 
     # 6. Generate embeddings if an embedder is provided
     if embedder is not None and chunks:
