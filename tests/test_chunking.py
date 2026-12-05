@@ -87,3 +87,28 @@ def test_chunk_context_and_offsets():
 
     assert second_chunk.text == "Second paragraph."
     assert second_chunk.start_char == 18
+
+def test_docstring_citations_match_physical_lines():
+    sample = Path(__file__).parent / "fixtures" / "sample_repo"
+    chunks = chunk_documents(extract_documents(extract_graph(sample)))
+    assert [(c.start_line, c.end_line) for c in chunks] == [(15, 15), (17, 19), (21, 22)]
+    for chunk in chunks:
+        source = (sample / chunk.source_file).read_text().splitlines()
+        assert source[chunk.start_line - 1].strip() == chunk.text.splitlines()[0].strip()
+        assert source[chunk.end_line - 1].strip() == chunk.text.splitlines()[-1].strip()
+
+
+def test_escaped_docstring_uses_literal_span(tmp_path):
+    (tmp_path / "sample.py").write_text('def f():\n    "first\\n\\nsecond"\n    return 1\n')
+    chunks = chunk_documents(extract_documents(extract_graph(tmp_path)))
+    assert [(c.text, c.start_line, c.end_line) for c in chunks] == [
+        ("first", 2, 2), ("second", 2, 2),
+    ]
+
+
+def test_markdown_citation_and_offsets_survive_leading_whitespace(tmp_path):
+    text = "\n\n  First paragraph.  \n\n  Second paragraph.\n"
+    (tmp_path / "guide.md").write_text(text)
+    chunks = chunk_documents(extract_documents(extract_graph(tmp_path), tmp_path))
+    assert [(c.start_line, c.end_line) for c in chunks] == [(3, 3), (5, 5)]
+    assert all(text[c.start_char:c.end_char] == c.text for c in chunks)

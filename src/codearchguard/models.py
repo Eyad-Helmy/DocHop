@@ -8,6 +8,7 @@ class NodeKind(str, Enum):
     MODULE = "Module"
     CLASS = "Class"
     FUNCTION = "Function"
+    VARIABLE = "Variable"
     DOC_CHUNK = "DocChunk"
 
 
@@ -21,9 +22,17 @@ class NodeRole(str, Enum):
 class EdgeKind(str, Enum):
     DEFINES = "DEFINES"      # Module/Class -> Class/Function
     IMPORTS = "IMPORTS"      # Module -> Module
-    CALLS = "CALLS"          # Function -> Function
+    TESTS = "TESTS"
+    CALLS = "CALLS"          # Call site -> function or constructed class
+    INITIALIZES = "INITIALIZES"  # Constructor call site -> resolved __init__
+    REFERENCES = "REFERENCES"    # Read, decorator or callback reference
+    USES_FIXTURE = "USES_FIXTURE"  # Test or fixture -> pytest fixture
     INHERITS = "INHERITS"    # Class -> Class
     DOCUMENTED_BY = "DOCUMENTED_BY"  # Symbol -> documentation chunk
+
+
+INVOCATION_EDGES = (EdgeKind.CALLS, EdgeKind.INITIALIZES)
+IMPACT_EDGES = (*INVOCATION_EDGES, EdgeKind.INHERITS, EdgeKind.REFERENCES, EdgeKind.USES_FIXTURE, EdgeKind.TESTS)
 
 
 @dataclass(frozen=True)
@@ -40,6 +49,10 @@ class Node:
     content: str = ""         # populated only for DocChunk nodes
     owner_symbol_id: str = ""
     source_type: str = ""
+    docstring_first_line: int = 0
+    docstring_last_line: int = 0
+    docstring_lines_aligned: bool = False
+    test_selector: str = ""
 
 
 @dataclass(frozen=True)
@@ -50,6 +63,18 @@ class Edge:
     line: int = 0
 
 
+@dataclass(frozen=True)
+class SnapshotOptions:
+    use_jedi: bool = True
+    source_roots: tuple[str, ...] | None = None
+    exclude_dirs: tuple[str, ...] = ()
+    max_chars: int = 1000
+
+    def __post_init__(self):
+        if self.max_chars < 1:
+            raise ValueError("max_chars must be greater than zero")
+
+
 @dataclass
 class CodeGraph:
     nodes: dict[str, Node] = field(default_factory=dict)
@@ -57,6 +82,12 @@ class CodeGraph:
     repository_root: str = ""
     commit_hash: str | None = None
     is_dirty: bool | None = None
+
+    content_fingerprint: str = ""
+    persisted_digest: str = ""
+    snapshot_options: SnapshotOptions = field(default_factory=SnapshotOptions)
+    skipped_files: dict[str, str] = field(default_factory=dict)
+    symbol_aliases: dict[str, str] = field(default_factory=dict)
 
     def add_node(self, node: Node) -> None:
         self.nodes[node.id] = node

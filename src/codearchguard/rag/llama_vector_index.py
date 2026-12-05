@@ -8,39 +8,47 @@ from llama_index.core import (
     StorageContext,
     load_index_from_storage,
 )
-from llama_index.core.schema import TextNode
+from llama_index.core.schema import MetadataMode, TextNode
 
 from codearchguard.rag.document import Chunk
+from codearchguard.rag.prepared import embedding_model_key, hydrate_scope_embeddings
 from codearchguard.rag.llama_embedder import LlamaBGEEmbedder
 
 
-def calculate_chunks_fingerprint(chunks: list[Chunk]) -> str:
-    """Calculate a stable fingerprint for the indexed chunks."""
-
-    chunks_data = []
-
-    for chunk in sorted(chunks, key=lambda item: item.id):
-        chunks_data.append({
-            "id": chunk.id,
-            "parent_document_id": chunk.parent_document_id,
-            "owner_symbol_id": chunk.owner_symbol_id,
-            "source_type": chunk.source_type,
-            "source_file": chunk.source_file,
-            "start_line": chunk.start_line,
-            "end_line": chunk.end_line,
-            "chunk_index": chunk.chunk_index,
-            "text": chunk.text,
+def dense_nodes(chunks, embedder=None):
+    model_key = embedding_model_key(embedder) if embedder is not None else None
+    nodes = []
+    for chunk in chunks:
+        node = TextNode(id_=chunk.id, text=chunk.text, metadata={
+            "owner_symbol_id": chunk.owner_symbol_id, "source_type": chunk.source_type,
+            "source_file": chunk.source_file, "start_line": chunk.start_line,
+            "end_line": chunk.end_line, "parent_document_id": chunk.parent_document_id,
         })
+        if model_key and chunk.embedding_key == _vector_key(node, model_key):
+            node.embedding = chunk.embedding
+        nodes.append(node)
+    return nodes
 
-    serialized_data = json.dumps(
-        chunks_data,
-        sort_keys=True,
-        ensure_ascii=False,
-    )
 
-    return hashlib.sha256(
-        serialized_data.encode("utf-8")
-    ).hexdigest()
+def _vector_key(node, model_key):
+    text = node.get_content(metadata_mode=MetadataMode.EMBED)
+    return hashlib.sha256(json.dumps([model_key, text]).encode()).hexdigest()
+
+
+def hydrate_chunks(chunks, embedder):
+    nodes = dense_nodes(chunks, embedder)
+    hydrate_scope_embeddings([node for node in nodes if node.embedding is None], embedder)
+    model_key = embedding_model_key(embedder)
+    for chunk, node in zip(chunks, nodes, strict=True):
+        chunk.embedding = node.embedding
+        chunk.embedding_key = _vector_key(node, model_key) if model_key else None
+    return nodes
+
+
+def calculate_chunks_fingerprint(chunks: list[Chunk]) -> str:
+    records = [(n.node_id, n.text, n.metadata, n.get_content(metadata_mode=MetadataMode.EMBED))
+               for n in dense_nodes(sorted(chunks, key=lambda chunk: chunk.id))]
+    return hashlib.sha256(json.dumps(records, sort_keys=True).encode()).hexdigest()
 
 
 def build_vector_index(
@@ -52,25 +60,7 @@ def build_vector_index(
     if not chunks:
         raise ValueError("No chunks available to index.")
 
-    nodes = []
-
-    for chunk in chunks:
-        node = TextNode(
-            id_=chunk.id,
-            text=chunk.text,
-            embedding=chunk.embedding,      # use the already existing embedding made by embed_documents() in llama_embedder
-            metadata={
-                "owner_symbol_id": chunk.owner_symbol_id,
-                "source_type": chunk.source_type,
-                "source_file": chunk.source_file,
-                "start_line": chunk.start_line,
-                "end_line": chunk.end_line,
-                "parent_document_id": chunk.parent_document_id,
-            },
-        )
-
-        nodes.append(node)
-
+    nodes = hydrate_chunks(chunks, embedder)
     index = VectorStoreIndex(
         nodes=nodes,
         embed_model=embedder.model,
@@ -90,7 +80,7 @@ def build_vector_index(
 
     fingerprint_file.write_text(
         json.dumps(
-            {"fingerprint": fingerprint},
+            {"fingerprint": fingerprint, "model": embedding_model_key(embedder)},
             indent=4,
         ),
         encoding="utf-8",
@@ -122,7 +112,8 @@ def load_vector_index(
 
     current_fingerprint = calculate_chunks_fingerprint(chunks)
 
-    if saved_fingerprint != current_fingerprint:
+    model_key = embedding_model_key(embedder)
+    if not model_key or saved_data.get("model") != model_key or saved_fingerprint != current_fingerprint:
         raise ValueError(
             "Stored vector index is outdated. Rebuild required."
         )

@@ -26,20 +26,23 @@ import networkx as nx
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE / "src"))
 
+from codearchguard.analysis.dependencies import compute_graph_blast_radius
 from codearchguard.analysis.extractor import extract_graph
-from codearchguard.models import EdgeKind, NodeKind
+from codearchguard.models import EdgeKind, INVOCATION_EDGES, NodeKind
 
 # ── visual config ─────────────────────────────────────────────────────────────
 NODE_COLORS = {
     NodeKind.MODULE:   "#4A90D9",   # blue
     NodeKind.CLASS:    "#E8A838",   # amber
     NodeKind.FUNCTION: "#5BB85D",   # green
+    NodeKind.VARIABLE: '#2DD4BF',
     NodeKind.DOC_CHUNK: "#A78BFA",  # violet
 }
 NODE_SIZES = {
     NodeKind.MODULE:   3200,
     NodeKind.CLASS:    2200,
     NodeKind.FUNCTION: 1400,
+    NodeKind.VARIABLE: 1100,
     NodeKind.DOC_CHUNK: 900,
 }
 EDGE_STYLES = {
@@ -47,6 +50,9 @@ EDGE_STYLES = {
     EdgeKind.IMPORTS:  dict(edge_color="#4A90D9", style="dashed",  width=1.8, arrows=True),
     EdgeKind.CALLS:    dict(edge_color="#E05252", style="solid",   width=2.2, arrows=True),
     EdgeKind.INHERITS: dict(edge_color="#9B59B6", style="solid",   width=2.2, arrows=True),
+    EdgeKind.INITIALIZES: dict(edge_color="#FB923C", style="solid", width=2.0, arrows=True),
+    EdgeKind.REFERENCES: dict(edge_color="#2DD4BF", style="dashed", width=1.8, arrows=True),
+    EdgeKind.USES_FIXTURE: dict(edge_color="#F472B6", style="dashed", width=1.8, arrows=True),
     EdgeKind.DOCUMENTED_BY: dict(edge_color="#A78BFA", style="dotted", width=1.5, arrows=True),
 }
 
@@ -56,29 +62,15 @@ def short_label(node_id: str) -> str:
     return ".".join(parts[-2:]) if len(parts) > 2 else node_id
 
 
-def compute_blast_radius(G: nx.DiGraph, start: str) -> set[str]:
-    """Find callers, subclasses, and members affected by a changed symbol."""
-    affected = nx.DiGraph()
-    for u, v, data in G.edges(data=True):
-        if data.get("kind") == EdgeKind.CALLS:
-            affected.add_edge(v, u)  # callers
-        elif data.get("kind") == EdgeKind.INHERITS:
-            affected.add_edge(v, u)  # subclasses
-        elif data.get("kind") == EdgeKind.DEFINES:
-            affected.add_edge(u, v)  # contained classes and functions
-    if start not in affected:
-        return {start}
-    return set(nx.descendants(affected, start)) | {start}
-
-
 def build_nx_graph(cg):
-    G = nx.DiGraph()
+    G = nx.MultiDiGraph()
     for node in cg.nodes.values():
         G.add_node(node.id, kind=node.kind, file=node.file,
                    start=node.start_line, end=node.end_line,
                    docstring=node.docstring)
     for edge in cg.edges:
-        G.add_edge(edge.src, edge.dst, kind=edge.kind, line=edge.line)
+        if edge.kind in EDGE_STYLES:
+            G.add_edge(edge.src, edge.dst, key=edge.kind, kind=edge.kind)
     return G
 
 
@@ -151,7 +143,7 @@ def draw_graph(G: nx.DiGraph, blast: set[str], out: Path, blast_symbol: str):
     legend_edges = [
         mpatches.Patch(color=EDGE_STYLES[k]["edge_color"],
                        label=f"{k.value} ({'directed' if EDGE_STYLES[k]['arrows'] else 'undirected'})")
-        for k in EdgeKind
+        for k in EDGE_STYLES
     ]
     legend = ax.legend(handles=legend_nodes + legend_edges, loc="upper left",
                        fontsize=9, facecolor="#0F3460", edgecolor="white",
@@ -178,7 +170,7 @@ def print_text_tree(cg):
     callers  = defaultdict(list)
     callees  = defaultdict(list)
     for e in cg.edges:
-        if e.kind == EdgeKind.CALLS:
+        if e.kind in INVOCATION_EDGES:
             callers[e.dst].append(e.src)
             callees[e.src].append(e.dst)
 
@@ -240,7 +232,7 @@ print_text_tree(cg)
 
 if not args.no_image:
     G = build_nx_graph(cg)
-    blast = compute_blast_radius(G, args.blast_from) if args.blast_from else set()
+    blast = compute_graph_blast_radius(cg, args.blast_from, include_containers=False) if args.blast_from else set()
     out = Path(args.out)
     print(f"[*] Rendering graph image -> {out.resolve()}")
     draw_graph(G, blast, out, args.blast_from or "")
