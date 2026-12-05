@@ -69,6 +69,7 @@ class SnapshotOptions:
     source_roots: tuple[str, ...] | None = None
     exclude_dirs: tuple[str, ...] = ()
     max_chars: int = 1000
+    include_docs: bool = True
 
     def __post_init__(self):
         if self.max_chars < 1:

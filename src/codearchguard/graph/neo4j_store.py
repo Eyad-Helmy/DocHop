@@ -238,8 +238,8 @@ class Neo4jStore:
         """Return a snapshot-scoped impact set via cycle-safe frontier BFS."""
         return self._scope(graph, start_symbol, max_hops, include_containers, max_nodes, upstream=True)
 
-    def explanation_scope(self, graph, start_symbol, max_hops=EXPLANATION_HOPS):
-        return self._scope(graph, start_symbol, max_hops, True, None, upstream=False)
+    def explanation_scope(self, graph, start_symbol, max_hops=EXPLANATION_HOPS, include_containers=True):
+        return self._scope(graph, start_symbol, max_hops, include_containers, None, upstream=False)
 
     def _scope(self, graph, start_symbol, max_hops, include_containers, max_nodes, *, upstream):
         hops = _validated_hops(max_hops)

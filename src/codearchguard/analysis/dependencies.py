@@ -38,8 +38,8 @@ def compute_graph_blast_radius(graph, start_symbol, max_hops=None, include_conta
     return _scope(graph, start_symbol, max_hops, include_containers, upstream=True)
 
 
-def compute_explanation_scope(graph, start_symbol, max_hops=EXPLANATION_HOPS):
-    return _scope(graph, start_symbol, max_hops, include_containers=True, upstream=False)
+def compute_explanation_scope(graph, start_symbol, max_hops=EXPLANATION_HOPS, include_containers=True):
+    return _scope(graph, start_symbol, max_hops, include_containers, upstream=False)
 
 
 def _scope(graph, start_symbol, max_hops, include_containers, *, upstream):

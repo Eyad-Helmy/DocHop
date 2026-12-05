@@ -33,9 +33,12 @@ def repository_fingerprint(root, options=SnapshotOptions()):
         "markdown_top_level_excludes": sorted(TOP_LEVEL_SKIP_DIRS),
         "extra_excludes": sorted(set(options.exclude_dirs)), "max_chars": options.max_chars,
     }
+    if not options.include_docs:
+        settings['include_docs'] = False
     digest = hashlib.sha256(json.dumps(settings, sort_keys=True).encode())
     files = list(iter_python_files(root, options.exclude_dirs))
-    files.extend(iter_markdown_files(root, options.exclude_dirs))
+    if options.include_docs:
+        files.extend(iter_markdown_files(root, options.exclude_dirs))
     for path in sorted(files):
         digest.update(os.fsencode(path.relative_to(root)) + b"\0")
         try:
@@ -110,7 +113,9 @@ def hydrate_scope_embeddings(nodes, embedder):
         db.execute("CREATE TABLE IF NOT EXISTS vectors (model TEXT, digest TEXT, data TEXT, PRIMARY KEY(model,digest))")
         for node in nodes:
             text = node.get_content(metadata_mode=MetadataMode.EMBED)
-            digest = hashlib.sha256(text.encode()).hexdigest()
+            if not options.include_docs:
+        settings['include_docs'] = False
+    digest = hashlib.sha256(text.encode()).hexdigest()
             row = db.execute("SELECT data FROM vectors WHERE model=? AND digest=?",
                              (model, digest)).fetchone() if model else None
             if row:
