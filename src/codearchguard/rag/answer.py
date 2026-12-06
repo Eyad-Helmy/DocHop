@@ -19,7 +19,7 @@ from codearchguard.analysis.dependencies import (
 )
 from codearchguard.analysis.source import physical_lines, read_source
 from codearchguard.analysis.test_selection import DYNAMIC_COVERAGE_WARNING, format_pytest_instruction, targeted_tests
-from codearchguard.models import CodeGraph, IMPACT_EDGES, INVOCATION_EDGES, NodeKind, SnapshotOptions
+from codearchguard.models import CodeGraph, IMPACT_EDGES, INVOCATION_EDGES, NodeKind, NodeRole, SnapshotOptions
 from codearchguard.rag.evidence import check_snapshot, selection_metadata
 from codearchguard.rag.python_evidence import required_parameters, supports_guarded_no_call
 from codearchguard.rag.router import QueryClarification, QueryRoute, follow_up_question, plan_query, resolve_symbol
@@ -79,7 +79,7 @@ _FUNCTION_WORDS = frozenset(
     "a an and as at be by does for from function in is it of on or that the this to was were with".split()
 )
 _NEGATION_TERMS = frozenset({"never", "no", "not", "without"})
-_NEGATION_WORDING = re.compile(r"\bnon[-\u2011](?=\w)|\b\w+n['’]t\b", re.I)
+_NEGATION_WORDING = re.compile(r"!=|\bdiffers?\s+from\b|\bmismatches?\b|\bnon[-\u2011](?=\w)|\b\w+n['’]t\b", re.I)
 _INFLECTIONS = {"called": "call", "calls": "call", "reads": "read", "returns": "return",
                 "finished": "finish", "finishes": "finish", "uses": "use", "used": "use",
                 "writes": "write", "written": "write"}
@@ -498,12 +498,68 @@ def _saved_graph_query(uri, graph, symbol, operation, *, neo4j_user=None, **scop
         raise RuntimeError(f"Neo4j graph query failed ({type(error).__name__}). Check the URI and credentials.") from error
 
 
+def _overview_answer(graph: CodeGraph) -> tuple[str, list[tuple[str, str, int]]]:
+    """Summarize packages, modules, entry points, and test folders from CodeGraph."""
+    from collections import defaultdict
+
+    all_modules = [n for n in graph.nodes.values() if n.kind == NodeKind.MODULE]
+    fixture_count = sum(1 for m in all_modules if m.file.startswith("tests/fixtures/"))
+    modules = sorted((m for m in all_modules if not m.file.startswith("tests/fixtures/")), key=lambda n: n.file)
+    tests = [m for m in modules if NodeRole.TEST in m.roles]
+    sources = [m for m in modules if NodeRole.TEST not in m.roles]
+    entry_points = sorted(
+        (n for n in graph.nodes.values() if NodeRole.ENTRY_POINT in n.roles and not n.file.startswith("tests/fixtures/")),
+        key=lambda n: (n.file.startswith(("tests/", "evaluation/")), n.file, n.start_line),
+    )
+
+    lines = [
+        f"Analyzed layout: {len(sources)} source modules, {len(tests)} test modules"
+        + (f", and {fixture_count} fixture modules under tests/fixtures/" if fixture_count else "")
+        + "."
+    ]
+    packages: dict[str, list] = defaultdict(list)
+    for mod in sources:
+        if Path(mod.file).name == "__init__.py" and "." in mod.id:
+            pkg = mod.id
+        else:
+            pkg = mod.id.rsplit(".", 1)[0] if "." in mod.id else "(top-level)"
+        packages[pkg].append(mod)
+    if packages:
+        lines.append("\nPackages:")
+        for pkg, mods in sorted(packages.items(), key=lambda item: (item[0].startswith(("tests", "evaluation")), item[0])):
+            names = ", ".join(Path(m.file).name for m in mods)
+            lines.append(f"- {pkg}: {names}")
+    if entry_points:
+        lines.append("\nEntry points:")
+        for node in entry_points:
+            lines.append(f"- {node.id} ({node.file}:{node.start_line})")
+    if tests:
+        test_dirs: dict[str, int] = defaultdict(int)
+        for mod in tests:
+            test_dirs[Path(mod.file).parent.as_posix()] += 1
+        lines.append("\nTests:")
+        for folder, count in sorted(test_dirs.items()):
+            lines.append(f"- {folder}/ ({count} modules)")
+
+    evidence: list[tuple[str, str, int]] = []
+    seen: set[str] = set()
+    for node in [*entry_points, *sources]:
+        if node.id not in seen and node.start_line >= 1 and node.end_line >= node.start_line:
+            seen.add(node.id)
+            evidence.append((node.id, node.file, node.start_line))
+            if len(evidence) >= 10:
+                break
+    return "\n".join(lines), evidence
+
+
 def _structural_answer(repo, graph, route, neo4j_uri, details, metrics, **scope_options):
     symbol, operation = route.symbol, route.operation
     impacted = None
-    dynamic = any(node.has_dynamic_warning for node in graph.nodes.values())
+    dynamic = operation != "overview" and any(node.has_dynamic_warning for node in graph.nodes.values())
     with _measure(metrics, "graph_lookup"):
-        if operation in {"callers", "callees"}:
+        if operation == "overview":
+            response, evidence = _overview_answer(graph)
+        elif operation in {"callers", "callees"}:
             lookup = direct_callers if operation == "callers" else direct_callees
             sites = (_saved_graph_query(neo4j_uri, graph, symbol, operation, **scope_options) if neo4j_uri
                      else lookup(graph, symbol))
@@ -571,8 +627,18 @@ def _structural_answer(repo, graph, route, neo4j_uri, details, metrics, **scope_
                     raise ValueError(f"Cannot read graph evidence at {file}. Retry the question.") from error
             if not 1 <= line <= len(files[file]):
                 raise ValueError(f"Graph evidence could not be verified at {file}:{line}. Retry the question.")
-            sources.append(dict(id=f"G{number}", symbol=other, file=file, start=line, end=line,
-                                excerpt=files[file][line - 1]))
+            start, end = line, line
+            owner = None
+            if operation in {"callers", "callees"}:
+                owner = graph.nodes[other if operation == "callers" else symbol]
+                start, end = owner.start_line, owner.end_line
+                if not 1 <= start <= line <= end <= len(files[file]):
+                    raise ValueError(f"Caller context could not be verified at {file}:{line}. Retry the question.")
+            source = dict(id=f"G{number}", symbol=other, file=file, start=start, end=end,
+                          excerpt="\n".join(files[file][start - 1:end]))
+            if owner is not None:
+                source.update(owner_symbol=owner.id, call_line=line)
+            sources.append(source)
         if details is not None:
             details.update(sources=sources, dynamic_warning=dynamic)
         if metrics is not None:
@@ -654,6 +720,8 @@ def ask_repository(
     else:
         if route_mode == "vector":
             route = QueryRoute("vector", "Repository-wide search selected in Settings.", None)
+        elif route.operation == "overview" and route_mode == "graph":
+            route = QueryRoute("graph", "Route selected in Settings.", None, "overview")
         elif route_mode in {"graph", "hybrid"} and route_mode != route.name:
             if not route.symbol:
                 raise QueryClarification("Choose a symbol for the selected route.")
@@ -713,6 +781,59 @@ def load_ask_embedder(metrics=None):
         return _cached_embedder(LlamaBGEEmbedder)
 
 
+_OVERVIEW_BOOST = (
+    "architecture", "graphrag", "overview", "key features", "extraction", "retrieval", "neo4j", "cli", "web",
+    "powered", "assistant", "packages", "modules", "pipeline",
+)
+_OVERVIEW_PENALTY = ("git clone", "pip install", "license", "img.shields.io", "pytest\n```", "├──", "┌──", "│  ")
+
+
+def _retrieve_overview(question, graph, chunks, embedder, top_k, reuse_index):
+    from llama_index.core.schema import NodeWithScore
+    from codearchguard.rag.graph_scoped_retriever import DEFAULT_TOP_K, GlobalRetrievalResult, retrieve_global
+    from codearchguard.rag.llama_vector_index import dense_nodes
+
+    limit = top_k or DEFAULT_TOP_K
+    pool = [c for c in chunks if not c.source_file.startswith("tests/fixtures/")] or chunks
+    readme = [
+        c for c in pool
+        if Path(c.source_file).name.lower().startswith("readme") and "/" not in c.source_file
+        and len(c.text.strip()) >= 60 and not any(box in c.text for box in ("├──", "└──", "┌──"))
+    ]
+
+    def _readme_score(chunk):
+        low = chunk.text.lower()
+        return (sum(2 for k in _OVERVIEW_BOOST if k in low) - sum(3 for k in _OVERVIEW_PENALTY if k in low),
+                min(len(chunk.text), 600))
+
+    readme.sort(key=_readme_score, reverse=True)
+    docstrings = [
+        c for c in pool
+        if c.source_type == "docstring" and c.owner_symbol_id in graph.nodes
+        and graph.nodes[c.owner_symbol_id].kind == NodeKind.MODULE
+        and not c.source_file.startswith(("tests/", "evaluation/"))
+    ]
+    docstrings.sort(key=lambda c: c.source_file)
+
+    selected = []
+    seen = set()
+    for chunk in [*readme[:2], *docstrings]:
+        if chunk.id not in seen:
+            seen.add(chunk.id)
+            selected.append(chunk)
+            if len(selected) >= limit:
+                break
+    hits = [NodeWithScore(node=node, score=1.0) for node in dense_nodes(selected)]
+    if len(hits) < limit:
+        for hit in retrieve_global(question, pool, embedder, similarity_top_k=limit, reuse_index=reuse_index).results:
+            if hit.node.node_id not in seen:
+                seen.add(hit.node.node_id)
+                hits.append(hit)
+                if len(hits) >= limit:
+                    break
+    return GlobalRetrievalResult(question, hits[:limit])
+
+
 def _ranked_answer(repo, graph, chunks, question, route, scope, neo4j_uri, top_k, details, metrics,
                    *, reuse_global_index=False, **scope_options):
     if route.name == "vector" and not chunks:
@@ -722,7 +843,11 @@ def _ranked_answer(repo, graph, chunks, question, route, scope, neo4j_uri, top_k
     model = configured_model()
 
     options = {} if top_k is None else {"similarity_top_k": top_k}
-    if route.name == "vector":
+    if route.operation == "overview":
+        embedder = load_ask_embedder(metrics)
+        with _measure(metrics, "retrieval"):
+            result = _retrieve_overview(question, graph, chunks, embedder, top_k, reuse_global_index)
+    elif route.name == "vector":
         from codearchguard.rag.graph_scoped_retriever import retrieve_global
 
         if reuse_global_index:
