@@ -74,6 +74,10 @@ class PhaseFourUI(unittest.TestCase):
                 self.assertEqual(a[k],b[k])
             self.assertFalse(a["clarification_skipped"])
             self.assertEqual(a["provider_calls"],[])
+            source = a["sources"][0]
+            self.assertIn("def run():", source["excerpt"])
+            self.assertEqual(source["call_line"], 2)
+            self.assertEqual(source["owner_symbol"], a["target"].replace(".refresh", ".run"))
             for k in ("raw_answer","rejected_claims","claim_warnings","retrieved_hits","verified_hits",
                       "model_claim_count","scoped_chunk_count","total_chunk_count","timings_ms","elapsed_ms"):
                 self.assertIn(k,a)

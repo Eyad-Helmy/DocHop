@@ -156,3 +156,16 @@ def test_equivalent_negation_preserves_positive_claim_warning():
     assert _verify_claim(claim(text, {"E1": quote}), {"E1": quote}) == []
     inverted = claim("The coroutine receiver raises RuntimeError.", {"E1": quote})
     assert _verify_claim(inverted, {"E1": quote})
+
+
+@pytest.mark.parametrize("comparison", ["does not match", "differs from", "mismatches"])
+def test_snapshot_inequality_supports_equivalent_wording(comparison):
+    quote = ("if (repository_fingerprint(repo, graph.snapshot_options) != graph.content_fingerprint\n"
+             "        or _git_snapshot(repo)[0] != graph.commit_hash):")
+    text = (f"check_snapshot detects a change if repository_fingerprint(repo, graph.snapshot_options) {comparison} "
+            f"graph.content_fingerprint, or _git_snapshot(repo)[0] {comparison} graph.commit_hash.")
+    symbols = {"E1": "codearchguard.rag.evidence.check_snapshot"}
+    assert _verify_claim(claim(text, {"E1": quote}), {"E1": quote}, symbols=symbols) == []
+    inverted = text.replace(comparison, "equals")
+    assert any("negation" in reason for reason in _verify_claim(
+        claim(inverted, {"E1": quote}), {"E1": quote}, symbols=symbols))

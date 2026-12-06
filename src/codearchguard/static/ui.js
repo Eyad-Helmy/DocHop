@@ -137,7 +137,9 @@ function sourcePanel(sources) {
   const d = panel("Sources ("+sources.length+")");
   for (const s of sources) {
     d.append(el("code","["+s.id+"] "+s.file+":"+s.start+"-"+s.end+
-      (s.selection==="supplemental" ? " · outside graph scope" : "")),el("pre",s.excerpt));
+      (s.selection==="supplemental" ? " · outside graph scope" : "")));
+    if (s.owner_symbol) d.append(el("p",s.owner_symbol+" · call at line "+s.call_line));
+    d.append(el("pre",s.excerpt));
   }
   return d;
 }
@@ -183,7 +185,13 @@ function renderAnswer(r, payload, ms) {
   if (r.status === "clarification") for (const sym of r.candidates || [])
     root.append(action(sym,()=>{ $("target").value=sym;runAsk({...payload,symbol:sym}); }));
   if (r.dynamic_warning) root.append(el("p","Dynamic coverage warning: static analysis may miss runtime calls.","warn"));
-  for (const warning of r.claim_warnings||[]) root.append(el("p","Unverified claim · "+show(warning),"warn"));
+  for (const warning of r.claim_warnings||[]) {
+    const notice = panel("Generated claim needs review", true);
+    notice.append(el("p",warning.claim?.text || show(warning)));
+    for (const reason of warning.reasons || []) notice.append(el("p",reason));
+    if (warning.claim?.evidence_ids?.length) notice.append(el("small","Cited sources: "+warning.claim.evidence_ids.join(", ")));
+    root.append(notice);
+  }
   pytestCommand(root,r.pytest_instruction);
   if (r.sources?.length) root.append(sourcePanel(r.sources));
   const count = tokens(r);

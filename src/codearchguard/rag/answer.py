@@ -79,7 +79,7 @@ _FUNCTION_WORDS = frozenset(
     "a an and as at be by does for from function in is it of on or that the this to was were with".split()
 )
 _NEGATION_TERMS = frozenset({"never", "no", "not", "without"})
-_NEGATION_WORDING = re.compile(r"\bnon[-\u2011](?=\w)|\b\w+n['’]t\b", re.I)
+_NEGATION_WORDING = re.compile(r"!=|\bdiffers?\s+from\b|\bmismatches?\b|\bnon[-\u2011](?=\w)|\b\w+n['’]t\b", re.I)
 _INFLECTIONS = {"called": "call", "calls": "call", "reads": "read", "returns": "return",
                 "finished": "finish", "finishes": "finish", "uses": "use", "used": "use",
                 "writes": "write", "written": "write"}
@@ -627,8 +627,18 @@ def _structural_answer(repo, graph, route, neo4j_uri, details, metrics, **scope_
                     raise ValueError(f"Cannot read graph evidence at {file}. Retry the question.") from error
             if not 1 <= line <= len(files[file]):
                 raise ValueError(f"Graph evidence could not be verified at {file}:{line}. Retry the question.")
-            sources.append(dict(id=f"G{number}", symbol=other, file=file, start=line, end=line,
-                                excerpt=files[file][line - 1]))
+            start, end = line, line
+            owner = None
+            if operation in {"callers", "callees"}:
+                owner = graph.nodes[other if operation == "callers" else symbol]
+                start, end = owner.start_line, owner.end_line
+                if not 1 <= start <= line <= end <= len(files[file]):
+                    raise ValueError(f"Caller context could not be verified at {file}:{line}. Retry the question.")
+            source = dict(id=f"G{number}", symbol=other, file=file, start=start, end=end,
+                          excerpt="\n".join(files[file][start - 1:end]))
+            if owner is not None:
+                source.update(owner_symbol=owner.id, call_line=line)
+            sources.append(source)
         if details is not None:
             details.update(sources=sources, dynamic_warning=dynamic)
         if metrics is not None:
